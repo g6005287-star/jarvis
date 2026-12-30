@@ -90,6 +90,16 @@ main.win #core { font-size: clamp(9px, 2vh, 15px); }
 .sources a { color: var(--cyan2); display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .timer-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 
+/* What Jarvis heard or was asked, always above the answer. */
+.asked { display: flex; align-items: center; gap: 10px; width: calc(100% - 24px); max-width: 560px; margin: 0 auto 8px; padding: 9px 8px 9px 18px; border: 1px solid var(--line2); border-radius: 22px; background: rgba(63, 208, 232, 0.08); }
+.asked[hidden] { display: none; }
+.asked div { flex: 1; min-width: 0; }
+.asked span { font: 500 10px var(--mono); letter-spacing: 0.24em; color: var(--cyan2); }
+.asked p { margin: 2px 0 0; font-size: 16px; line-height: 1.3; max-height: 3.9em; overflow-y: auto; overflow-wrap: anywhere; }
+.asked button { min-height: 40px; padding: 0 14px; border: 0; border-radius: 99px; background: none; color: var(--cyan2); font-size: 14px; }
+.asked.hearing { border-color: var(--cyan); box-shadow: 0 0 18px rgba(63, 208, 232, 0.35); }
+.asked.hearing button { visibility: hidden; }
+
 .log { margin: 18px auto 0; max-width: 560px; display: grid; gap: 8px; }
 .log .u { color: var(--dim); font-size: 14px; }
 .log .u::before { content: "› "; }
@@ -167,10 +177,15 @@ a.btn { display: inline-flex; align-items: center; color: var(--text); text-deco
     <div class="state-row">
       <div id="state" class="state">◆ STANDBY</div>
       <div id="hint" class="hint">Tap the core to talk</div>
+      <button id="no-sound" class="chip" type="button" hidden>No sound? Fix my voice</button>
     </div>
     <div id="log" class="log" aria-live="polite"></div>
   </main>
 
+  <section id="asked" class="asked" hidden>
+    <div><span id="asked-label">YOU ASKED</span><p id="asked-text"></p></div>
+    <button id="asked-fix" type="button">Edit</button>
+  </section>
   <section id="card" class="card" aria-live="polite" hidden></section>
 
   <form id="ask" class="ask" autocomplete="off">
@@ -264,7 +279,8 @@ a.btn { display: inline-flex; align-items: center; color: var(--text); text-deco
     <h4>VOICE</h4>
     <label class="set">Jarvis's voice<select id="s-voice" class="field"></select></label>
     <label class="set"><span>ElevenLabs key, for the Daniel voice (optional) · <a href="https://elevenlabs.io/app/settings/api-keys" target="_blank" rel="noopener">get one</a></span><input id="k-eleven" class="field" type="password" autocomplete="off" spellcheck="false" placeholder="sk_…"></label>
-    <div class="btns" style="margin:-4px 0 14px"><button id="s-preview" class="btn" type="button">Hear this voice</button></div>
+    <div class="btns" style="margin:-4px 0 14px"><button id="s-preview" class="btn" type="button">Hear this voice</button><button id="s-check" class="btn" type="button">No sound? Check my voice</button></div>
+    <div id="voice-check" class="msg" aria-live="polite"></div>
     <label class="tog">Speak replies out loud<input id="s-speak" type="checkbox" checked></label>
     <label class="tog">Listen for a follow-up after answering<input id="s-follow" type="checkbox" checked></label>
     <label class="tog">Jokes now and then (one in 3 or 4 replies)<input id="s-wit" type="checkbox" checked></label>
@@ -273,7 +289,7 @@ a.btn { display: inline-flex; align-items: center; color: var(--text); text-deco
     <div id="s-msg" class="msg"></div>
     <div class="about">
       <b style="color:var(--text)">How this works</b><br>
-      Jarvis on your phone works on its own: no computer, no QR code. It talks straight to the free AI you picked, with your key. Your keys, contacts, sites and settings stay on this phone.<br><br>
+      Jarvis on your phone works on its own: no computer, no QR code. It talks straight to the free AI you picked, with your key. If this phone has no speech recognition of its own, what you say is sent to that AI to be written down. Your keys, contacts, sites and settings stay on this phone.<br><br>
       Jarvis on your PC is still where apps on the computer are opened.<br><br>
       <span id="caps"></span>
     </div>
@@ -416,7 +432,8 @@ function draw(t) {
 requestAnimationFrame(draw);
 
 const Rec = window.SpeechRecognition || window.webkitSpeechRecognition;
-const mic = !!Rec;
+const canRecord = !!(navigator.mediaDevices?.getUserMedia && (window.AudioContext || window.webkitAudioContext));
+const mic = !!Rec || canRecord;
 function setMode(m, hint) {
   mode = m;
   $("state").textContent = { standby: "◆ STANDBY", listening: "◆ LISTENING", thinking: "◆ THINKING", speaking: "◆ SPEAKING" }[m];
@@ -699,7 +716,7 @@ function bestPhoneVoice(lang = S.lang) {
 const ELEVEN = [["onwK4e9ZLuTAKqWW03F9", "Daniel (ElevenLabs): British, calm, most Jarvis-like"], ["JBFqnCBsd6RMkjVDRZzb", "George (ElevenLabs): British, warm"]];
 function fillVoices() {
   const sel = $("s-voice");
-  const opts = [["auto", "Automatic (best British voice on this phone)"], ...(ready("eleven") ? ELEVEN.map(([id, n]) => [`eleven:${id}`, n]) : []), ...phoneVoices().map((v) => [`phone:${v.name}`, `${v.name} (${v.lang})`])];
+  const opts = [["auto", "Automatic (best British voice on this phone)"], ...(ready("eleven") ? ELEVEN.map(([id, n]) => [`eleven:${id}`, n]) : []), ["default", "This phone's own default voice"], ...(ready("gemini") ? [["gemini", "Charon (Gemini): deep and calm, free with your Gemini key"]] : []), ...phoneVoices().map((v) => [`phone:${v.name}`, `${v.name} (${v.lang})`])];
   sel.replaceChildren(...opts.map(([value, text]) => el("option", { value, textContent: text })));
   sel.value = opts.some(([v]) => v === S.voice) ? S.voice : "auto";
 }
@@ -710,20 +727,41 @@ const T = window.JarvisTalk; // talk.js
 // One sound player for everything, switched on by the first touch: phones refuse sound from a page nobody has touched.
 const player = new Audio();
 let unlocked = false, unheard = null, showNow = null;
-const SILENCE = "data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YQAAAAA=";
+// A WAV file from plain sound samples: for the silence that switches the sound on, for Gemini's voice and for the microphone.
+function wavData(samples, rate) {
+  const v = new DataView(new ArrayBuffer(44 + samples.length * 2));
+  const put = (at, t) => [...t].forEach((ch, i) => v.setUint8(at + i, ch.charCodeAt(0)));
+  put(0, "RIFF"); v.setUint32(4, 36 + samples.length * 2, true); put(8, "WAVEfmt "); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+  v.setUint32(24, rate, true); v.setUint32(28, rate * 2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true); put(36, "data"); v.setUint32(40, samples.length * 2, true);
+  for (let i = 0; i < samples.length; i++) v.setInt16(44 + i * 2, samples[i], true);
+  return v;
+}
+const wav = (samples, rate) => new Blob([wavData(samples, rate)], { type: "audio/wav" });
+const SILENCE = `data:audio/wav;base64,${btoa(String.fromCharCode(...new Uint8Array(wavData(new Int16Array(800), 8000).buffer)))}`;
+// iPhone: "playback" is heard even with the silent switch on, and through the loudspeaker after the microphone was used.
+const soundFor = (type) => { try { if (navigator.audioSession && navigator.audioSession.type !== type) navigator.audioSession.type = type; } catch {} };
+let voiceOn = false;
+// Tried again on every touch until the phone says yes: one refusal used to keep him silent for good.
 function unlock() {
-  if (!unlocked) {
-    unlocked = true;
-    try { player.src = SILENCE; player.play().catch(() => {}); } catch {}
-    try { if ("speechSynthesis" in window && !speechSynthesis.speaking) { const u = new SpeechSynthesisUtterance(" "); u.volume = 0; speechSynthesis.speak(u); } } catch {}
+  if (!unlocked && player.paused) {
+    player.src = SILENCE;
+    player.play().then(() => (unlocked = true)).catch(() => {});
   }
+  try {
+    if (!voiceOn && "speechSynthesis" in window && !speechSynthesis.speaking && !speechSynthesis.pending) {
+      const u = new SpeechSynthesisUtterance(" ");
+      u.volume = 0; u.onstart = u.onend = () => (voiceOn = true);
+      speechSynthesis.speak(u);
+    }
+  } catch {}
   if (unheard) { const t = unheard; unheard = null; setTimeout(() => mode === "standby" && !busy && speak(t, true), 60); }
 }
-for (const ev of ["pointerup", "keydown"]) addEventListener(ev, unlock, { capture: true });
+for (const ev of ["pointerup", "touchend", "click", "keydown"]) addEventListener(ev, unlock, { capture: true });
 
 async function phoneVoiceFor(text) {
   for (let i = 0; i < 6 && "speechSynthesis" in window && !speechSynthesis.getVoices().length; i++) await new Promise((r) => setTimeout(r, 100));
   const ru = /[а-яё]/i.test(text); // an English voice stays silent when it's given Russian
+  if (S.voice === "default") return { voice: null, lang: ru ? "ru-RU" : undefined, rate: 1, pitch: 1 };
   const chosen = S.voice.startsWith("phone:") ? phoneVoices().find((x) => x.name === S.voice.slice(6)) : null;
   const voice = chosen && /^ru/i.test(chosen.lang) === ru ? chosen : bestPhoneVoice(ru ? "ru-RU" : "en-GB");
   return { voice, lang: ru ? "ru-RU" : "en-GB", rate: 1.02, pitch: 0.92 };
@@ -747,26 +785,102 @@ const playSound = (url) => new Promise((res, rej) => {
   player.src = url;
   player.play().catch((e) => e.name !== "AbortError" && done(rej, e));
 });
+// Gemini's own voice: free with the same key, and it needs no voice on the phone. Used when chosen, or when the phone stays silent.
+async function geminiVoices() {
+  const kept = LS.get("ttsModels", null);
+  if (kept?.at > Date.now() - 86400_000) return kept.list;
+  let list = [];
+  try {
+    const j = await (await fetch(`${PROVIDERS.gemini.url}/models`, { headers: { Authorization: `Bearer ${KEYS.gemini.trim()}` }, signal: AbortSignal.timeout(6000) })).json();
+    const ver = (id) => parseFloat(id.match(/gemini-([\d.]+)/)?.[1] ?? "0");
+    list = (j.data ?? []).map((m) => String(m.id).replace(/^models\//, "")).filter((id) => /^gemini-.*flash.*tts/.test(id)).sort((a, b) => ver(b) - ver(a));
+  } catch {}
+  if (!list.length) return ["gemini-3.1-flash-tts-preview", "gemini-2.5-flash-preview-tts"];
+  LS.set("ttsModels", { at: Date.now(), list });
+  return list;
+}
+async function geminiSound(part) {
+  let limit = false;
+  for (const m of (await geminiVoices()).filter((x) => !isResting("tts", x)).slice(0, 3)) {
+    const r = await fetch(`${PROVIDERS.gemini.native}/models/${m}:generateContent`, {
+      method: "POST", headers: { "Content-Type": "application/json", "x-goog-api-key": KEYS.gemini.trim() }, signal: AbortSignal.timeout(15_000),
+      body: JSON.stringify({ contents: [{ parts: [{ text: `Say in a calm, dry, polite British butler's voice: ${part}` }] }], generationConfig: { responseModalities: ["AUDIO"], speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: "Charon" } } } } }),
+    });
+    if (!r.ok) {
+      const why = await r.text().catch(() => "");
+      limit ||= r.status === 429;
+      rest("tts", m, r.status === 429 && /day|daily|limit: 0/i.test(why) ? 6 * 3600_000 : r.status === 429 || r.status >= 500 ? 60_000 : 12 * 3600_000);
+      continue;
+    }
+    const d = (await r.json()).candidates?.[0]?.content?.parts?.find((x) => x.inlineData)?.inlineData;
+    if (!d) continue;
+    const raw = Uint8Array.from(atob(d.data), (ch) => ch.charCodeAt(0));
+    if (!/pcm|L16/i.test(d.mimeType)) return URL.createObjectURL(new Blob([raw], { type: d.mimeType }));
+    return URL.createObjectURL(wav(new Int16Array(raw.buffer, 0, raw.length >> 1), Number(d.mimeType.match(/rate=(\d+)/)?.[1] ?? 24000)));
+  }
+  throw Object.assign(new Error(limit ? "limit" : "gemini"), { final: true });
+}
 // Says the text. `show` is called once, the moment the voice starts, so the words and the voice arrive together.
-async function speak(text, force = false, show = () => {}) {
+// Returns "ok", "blocked", "silent", "stopped" or "off". `only`: just this voice, no backup (for the voice check).
+async function speak(text, force = false, show = () => {}, only = false) {
   const reveal = () => { if (showNow === reveal) showNow = null; show(); };
-  if (!text || (!S.speak && !force)) { setMode("standby"); return show(); }
+  if (!text || (!S.speak && !force)) { setMode("standby"); show(); return "off"; }
   unheard = null;
   showNow?.();
   showNow = reveal;
+  soundFor("playback");
   const eleven = S.voice.startsWith("eleven:") && ready("eleven") && !elevenOff;
-  const how = await T.say(text, {
-    ...(eleven && { load: elevenSound, play: playSound }),
-    ready: () => { setMode("speaking"); if (showNow === reveal) reveal(); },
-    builtin: () => phoneVoiceFor(text),
-    failed: (e) => {
+  // This phone's own voice was silent earlier today: go straight to Gemini's.
+  const gemini = !eleven && ready("gemini") && (S.voice === "gemini" || (!only && LS.get("phoneMute", 0) > Date.now()));
+  const how1 = { play: playSound, ready: () => { setMode("speaking"); if (showNow === reveal) reveal(); }, builtin: () => phoneVoiceFor(text) };
+  const failed = (e) => {
+    if (eleven) {
       if (e.final) elevenOff = true;
       if (!elevenWarned) { elevenWarned = true; addLog(null, e.message === "credits" ? "ElevenLabs has no free credits left this month, so I'm using the phone's voice." : e.message === "key" ? "ElevenLabs didn't accept the key, so I'm using the phone's voice." : "ElevenLabs didn't answer, so I'm using the phone's voice."); }
-    },
-  });
-  if (how === "stopped") return;
+    }
+  };
+  let how = await T.say(text, { ...how1, failed, ...(eleven ? { load: elevenSound } : gemini && { load: geminiSound }) });
+  if (how === "silent" && !only && !gemini && ready("gemini")) {
+    LS.set("phoneMute", Date.now() + 86400_000);
+    let missed = false;
+    how = await T.say(text, { ...how1, load: geminiSound, failed: () => (missed = true) });
+    if (missed && how === "ok") LS.set("phoneMute", 0); // the phone's voice woke up after all
+  }
+  if (how === "stopped") return how;
   if (mode === "speaking") setMode("standby");
   if (how === "blocked") { unheard = text; $("hint").textContent = "Tap anywhere to hear me"; }
+  if (!only) $("no-sound").hidden = how !== "silent";
+  return how;
+}
+// Tries every voice in turn until the person says they heard one, and keeps that one. Only a person can tell:
+// a phone on silent, or with the volume down, reports that it spoke.
+async function checkVoice() {
+  takeKeys();
+  const box = $("voice-check"), was = S.voice;
+  const list = [...new Set([was, "auto", "default", ...(ready("gemini") ? ["gemini"] : [])])];
+  const btn = (textContent, value, main) => el("button", { type: "button", className: `btn${main ? " main" : ""}`, textContent, value });
+  const answered = (row) => new Promise((go) => row.querySelectorAll("button").forEach((x) => (x.onclick = () => go(x.value))));
+  LS.set("phoneMute", 0);
+  for (const [i, v] of list.entries()) {
+    S.voice = v;
+    box.replaceChildren(el("p", { textContent: `Voice ${i + 1} of ${list.length}: speaking now. Turn the volume up.` }));
+    const how = await speak(S.lang === "ru-RU" ? "Добрый день. Вы меня слышите?" : `Good day, ${S.name || "sir"}. Can you hear me?`, true, () => {}, true);
+    if (how === "stopped") { S.voice = was; box.textContent = ""; return; }
+    if (how === "silent") continue;
+    const row = el("div", { className: "btns" }, btn("Yes, I heard it", "yes", true), btn("No, nothing", "no"));
+    box.replaceChildren(el("p", { textContent: "Did you hear me?" }), row);
+    if ((await answered(row)) === "yes") {
+      saveSettings({ voice: v });
+      if (v === "gemini") LS.set("phoneMute", 0);
+      fillVoices();
+      $("no-sound").hidden = true;
+      box.textContent = "Good. I'll keep using this voice.";
+      return;
+    }
+  }
+  S.voice = was;
+  fillVoices();
+  box.replaceChildren(el("p", { textContent: `None of the voices could be heard. ${iPhone ? "Turn off silent mode, press volume up while Jarvis is talking, and disconnect Bluetooth headphones or speakers." : "Press volume up while Jarvis is talking (it's the media volume, not the ringer), disconnect Bluetooth headphones or speakers, and install or update “Speech Services by Google” from the Play Store."} Then try again.${ready("gemini") ? "" : " Adding a Gemini key gives me one more voice to try."}` }));
 }
 function stopSpeaking() {
   unheard = null;
@@ -778,47 +892,160 @@ function stopSpeaking() {
 
 // ---------------- Voice in ----------------
 let recog = null, listening = false, heard = "", partial = "", byVoice = false;
+// The strip that shows what he hears while you speak, and what was asked afterwards.
+function asked(text, label = "YOU ASKED", hearing = false) {
+  $("asked").hidden = !text;
+  $("asked").classList.toggle("hearing", hearing);
+  $("asked-label").textContent = label;
+  $("asked-text").textContent = text;
+}
+let askedBefore = null;
+function hearing(text) { askedBefore ??= [$("asked").hidden ? "" : $("asked-text").textContent, $("asked-label").textContent]; asked(text || "Listening…", "I HEAR", true); }
+function heardNothing(followUp, why = "I didn't hear anything. Tap the core and speak after it lights up.") {
+  if (askedBefore) asked(...askedBefore);
+  askedBefore = null;
+  if (!followUp) caption(why, true);
+}
+function gotSpeech(text) {
+  askedBefore = null;
+  if (S.auto) { $("ask-input").value = ""; byVoice = true; send(text); }
+  else { $("ask-input").value = text; asked(text, "I HEARD"); }
+}
+const useRecorder = () => canRecord && (!Rec || LS.get("recorder", 0) > Date.now());
 function startMic(followUp = false) {
-  if (!Rec || listening) return;
+  if (!mic || listening) return;
   stopSpeaking();
   heard = partial = "";
+  if (useRecorder()) return record(followUp);
+  soundFor("play-and-record");
   try {
     recog = new Rec();
     recog.lang = S.lang; recog.interimResults = true; recog.continuous = false; recog.maxAlternatives = 1;
-    let gotAny = false;
-    recog.onstart = () => { listening = true; setMode("listening", followUp ? "Say a follow-up · or just wait" : undefined); };
+    let refused = "", cancelled = false;
+    recog.onstart = () => { listening = true; setMode("listening", followUp ? "Say a follow-up · or just wait" : undefined); if (!followUp) hearing(""); };
     recog.onresult = (ev) => {
-      gotAny = true;
       let fin = "", mid = "";
       for (const r of ev.results) (r.isFinal ? (fin += r[0].transcript) : (mid += r[0].transcript));
       heard = fin.trim(); partial = mid.trim();
-      $("ask-input").value = (heard + " " + partial).trim();
+      hearing((heard + " " + partial).trim());
     };
     recog.onerror = (ev) => {
-      if (ev.error === "not-allowed" || ev.error === "service-not-allowed") caption("The microphone is blocked. Tap the lock icon next to the address, allow the microphone, and try again.", true);
-      else if (ev.error === "audio-capture") caption("No microphone found.", true);
-      else if (ev.error === "network") caption("Voice typing needs the internet. Check the connection.", true);
+      if (ev.error === "aborted") cancelled = true;
+      else if (ev.error !== "no-speech") refused = ev.error;
     };
     recog.onend = () => {
       listening = false;
-      const said = (heard + " " + partial).trim();
+      soundFor("playback");
+      const text = (heard + " " + partial).trim();
       heard = partial = "";
       if (mode === "listening") setMode("standby");
-      if (said && (S.auto || !gotAny)) { $("ask-input").value = ""; byVoice = true; send(said); }
+      if (text) return gotSpeech(text);
+      // The phone's own speech recognition refuses (usual in iPhone Home Screen apps and some browsers): record, and let the AI write it down.
+      if (refused && canRecord && brainsThatHear().length) {
+        if (refused !== "not-allowed") LS.set("recorder", Date.now() + 7 * 86400_000);
+        return record(followUp);
+      }
+      heardNothing(followUp || cancelled, !refused ? undefined : refused === "not-allowed" || (refused === "service-not-allowed" && !canRecord) ? MIC_BLOCKED : refused === "audio-capture" ? "No microphone found." : "This phone's speech recognition isn't working here. Add a free Groq or Gemini key in Settings and I'll listen another way.");
     };
     recog.start();
   } catch {
-    caption("Voice input isn't available in this browser. Open Jarvis in Chrome, or type.", true);
+    if (canRecord) return record(followUp);
+    caption("Voice input isn't available in this browser. Open Jarvis in Chrome or Safari, or type.", true);
   }
 }
-function stopMic() { try { recog?.stop(); } catch {} }
+const MIC_BLOCKED = "The microphone is blocked. Allow the microphone for Jarvis in the phone's settings, then try again.";
+const brainsThatHear = () => ["groq", "gemini"].filter(ready);
+let recorder = null;
+async function record(followUp = false) {
+  if (!brainsThatHear().length) return heardNothing(followUp, "To hear you on this phone I need a free Groq or Gemini key. Add one in Settings, or type.");
+  if (recorder) return;
+  const rec = (recorder = { stop: () => (rec.done = true) });
+  soundFor("play-and-record");
+  const ctx2 = new (window.AudioContext || window.webkitAudioContext)(); // made during the tap, or an iPhone keeps it asleep
+  ctx2.resume().catch(() => {});
+  let stream;
+  const finish = () => { stream?.getTracks().forEach((t) => t.stop()); ctx2.close().catch(() => {}); listening = false; recorder = null; soundFor("playback"); if (mode === "listening") setMode("standby"); };
+  try { stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } }); }
+  catch (e) { finish(); return heardNothing(followUp, e.name === "NotFoundError" ? "No microphone found." : MIC_BLOCKED); }
+  if (rec.done) { finish(); return heardNothing(true); }
+  listening = true;
+  setMode("listening", followUp ? "Say a follow-up · or just wait" : undefined);
+  if (!followUp) hearing(""); // while waiting for a follow-up, the last question stays on screen
+  const blocks = [], began = performance.now(), rate = ctx2.sampleRate;
+  let floor = 0.01, spoke = 0, last = 0;
+  await new Promise((go) => {
+    const node = ctx2.createScriptProcessor(4096, 1, 1);
+    const end = () => { node.onaudioprocess = null; clearInterval(tick); go(); };
+    node.onaudioprocess = (ev) => {
+      const d = new Float32Array(ev.inputBuffer.getChannelData(0));
+      blocks.push(d);
+      let sum = 0; for (const x of d) sum += x * x;
+      const loud = Math.sqrt(sum / d.length);
+      if (loud > Math.max(0.012, floor * 3)) { spoke += d.length / rate; last = performance.now(); if (spoke > 0.15 && $("asked-text").textContent !== "Hearing you…") hearing("Hearing you…"); }
+      else floor = floor * 0.9 + loud * 0.1;
+    };
+    // Stops after a short silence, a tap, 7 seconds of nothing, or 25 seconds.
+    const tick = setInterval(() => {
+      const now = performance.now();
+      if (rec.done || now - began > 25_000 || (spoke > 0.15 && S.auto && now - last > 1200) || (spoke <= 0.15 && now - began > 7000)) end();
+    }, 100);
+    ctx2.createMediaStreamSource(stream).connect(node);
+    node.connect(ctx2.destination);
+  });
+  finish();
+  if (rec.cancelled || spoke <= 0.15) return heardNothing(followUp || rec.cancelled);
+  const step = rate / 16000, total = blocks.reduce((n, x) => n + x.length, 0), all = new Float32Array(total), out = new Int16Array(Math.floor(total / step));
+  let at = 0; for (const x of blocks) { all.set(x, at); at += x.length; }
+  for (let i = 0; i < out.length; i++) {
+    let sum = 0, n = 0; for (let k = Math.floor(i * step); k < (i + 1) * step && k < total; k++, n++) sum += all[k];
+    out[i] = Math.max(-1, Math.min(1, sum / (n || 1))) * 32767;
+  }
+  asked("Writing down what you said…", "I HEAR", true);
+  const ctl = (busy = new AbortController());
+  setMode("thinking");
+  const text = await writeDown(wav(out, 16000), ctl.signal).catch(() => null);
+  if (busy !== ctl) { if (askedBefore) heardNothing(true); return; } // cancelled, or something else was asked
+  busy = null;
+  setMode("standby");
+  if (ctl.signal.aborted) return heardNothing(true);
+  if (text) return gotSpeech(text);
+  heardNothing(false, text === "" ? "I couldn't make out any words. Please say it again." : "I heard you, but couldn't write it down just now. Try again, or type.");
+}
+// Turns a recording into words: Groq's Whisper first (fastest), then Gemini. "" = no words in it.
+async function writeDown(sound, signal) {
+  const ru = S.lang === "ru-RU";
+  if (ready("groq")) {
+    try {
+      const form = new FormData();
+      form.append("file", sound, "speech.wav"); form.append("model", "whisper-large-v3-turbo"); form.append("language", ru ? "ru" : "en"); form.append("temperature", "0"); form.append("prompt", ru ? "Привет, Джарвис." : "Hi Jarvis.");
+      const r = await fetch(`${PROVIDERS.groq.url}/audio/transcriptions`, { method: "POST", headers: { Authorization: `Bearer ${KEYS.groq.trim()}` }, body: form, signal: within(signal, 12_000) });
+      if (r.ok) return String((await r.json()).text ?? "").trim();
+    } catch (e) { if (signal.aborted) throw e; }
+  }
+  if (!ready("gemini")) return null;
+  const data = await new Promise((go) => { const f = new FileReader(); f.onload = () => go(f.result.split(",")[1]); f.readAsDataURL(sound); });
+  for (const m of (await geminiModels()).filter((x) => !isResting("gemini", x)).slice(0, 3)) {
+    const r = await fetch(`${PROVIDERS.gemini.native}/models/${m}:generateContent`, {
+      method: "POST", headers: { "Content-Type": "application/json", "x-goog-api-key": KEYS.gemini.trim() }, signal: within(signal, 15_000),
+      body: JSON.stringify({ contents: [{ parts: [{ inlineData: { mimeType: "audio/wav", data } }, { text: `Write down exactly the words spoken in this recording (${ru ? "Russian" : "English"}; the assistant's name is Jarvis). Don't answer them. Reply with the words only, or with NOTHING if nobody speaks.` }] }], generationConfig: { temperature: 0, ...(/^gemini-2\.5-flash/.test(m) && { thinkingConfig: { thinkingBudget: 0 } }) } }),
+    });
+    if (!r.ok) { if (r.status === 429 || r.status >= 500) rest("gemini", m, 60_000); continue; }
+    const t = ((await r.json()).candidates?.[0]?.content?.parts ?? []).filter((x) => !x.thought).map((x) => x.text ?? "").join("").trim();
+    return /^nothing\W*$/i.test(t) ? "" : t;
+  }
+  return null;
+}
+function stopMic(cancel = false) { if (recorder) { recorder.cancelled = cancel; recorder.stop(); } try { cancel ? recog?.abort() : recog?.stop(); } catch {} }
 
 // ---------------- Conversation ----------------
-let history = LS.get("history", []).slice(-12);
+// A conversation lasts ten minutes: later, "hi" is a new start and not a return to yesterday's news.
+const TALK = 10 * 60_000;
+let lastTalk = LS.get("lastTalk", 0);
+let history = Date.now() - lastTalk < TALK ? LS.get("history", []).slice(-12) : [];
 // Old "I can't give you the news" replies would teach the brain to say it again.
 if (history.some((m) => m.role === "assistant" && window.JarvisFacts.REFUSED.test(m.content))) history = [];
 let busy = null;
-const unwake = (text) => text.trim().replace(/^(hey |ok |okay )?(jarvis|jervis|джарвис)[,.!]?\s*/i, "").replace(/[.!?]+$/, "").trim();
+const unwake = F.unwake;
 const said = (text) => unwake(text).toLowerCase();
 
 function persona() {
@@ -829,6 +1056,7 @@ function persona() {
     `It is ${now.toLocaleString("en-GB", { weekday: "long", day: "numeric", month: "long", year: "numeric", hour: "numeric", minute: "2-digit" })} for the user.${S.city ? ` The user lives in ${S.city}.` : ""}`,
     "You are running as an app on the user's phone. The app itself gives the weather, sets timers, and has buttons to call or text the user's saved contacts and open apps and websites, so if asked, tell them to just ask (for example \"set a timer for 5 minutes\", \"call Mum\", \"open YouTube\").",
     "You can't read their messages, email or calendar, and you can't control their computer from the phone: Jarvis on their PC does that.",
+    "Reply only to the newest message. Earlier messages are background: never return to an earlier topic, or bring up news, unless the newest message asks about it.",
     "Answer every question on any subject, fully and with real facts: school work, maths, science, history, health, law, money, cooking, games, films, coding, advice, ideas, writing, translation, or just a chat. Never say something is outside what you do. If you aren't sure, say so in a few words and give your best answer. You are connected to the internet through the app, so never say you have no internet, no live information or no news, and never tell the user to look it up themselves.",
   ].join("\n") + F.wit.remembered(LS.get("remarks", [])) + schoolNotes();
 }
@@ -844,6 +1072,11 @@ async function send(textRaw) {
   const voice = byVoice; byVoice = false;
   stopSpeaking();
   if (busy) busy.abort();
+  askedBefore = null;
+  asked(text, voice ? "I HEARD" : "YOU ASKED");
+  $("no-sound").hidden = true;
+  if (Date.now() - lastTalk > TALK) history = [];
+  LS.set("lastTalk", (lastTalk = Date.now()));
   addLog(text, null);
   const t0 = performance.now();
   const ctl = new AbortController();
@@ -995,7 +1228,7 @@ async function quick(raw) {
     }
   }
   if (!t) return { reply: pick([`At your service, ${sir}.`, `Yes, ${sir}?`]) };
-  if (/^(hi|hello|hey|hiya|yo|good (morning|afternoon|evening)|hello there|are you there|you there|привет|здравствуй(те)?)$/.test(t)) {
+  if (/^(hi|hello|hey|hiya|yo|good (morning|afternoon|evening|day)|hello there|hi there|are you there|you there|привет|здравствуй(те)?|доброе утро|добрый (день|вечер))$/.test(t)) {
     const h = new Date().getHours();
     return { reply: ru ? `Здравствуйте, ${sir}. Чем могу помочь?` : pick([`Hello, ${sir}. What can I do for you?`, `Good ${h < 12 ? "morning" : h < 18 ? "afternoon" : "evening"}, ${sir}. At your service.`, `At your service, ${sir}.`]) };
   }
@@ -1121,7 +1354,7 @@ function openCard(parts) {
 // Opens straight away, before the answer is ready; the picture appears as soon as it's found.
 function waitCard(q, look) {
   clearInterval(timerTick);
-  openCard([cardHead("◆ ONE MOMENT"), look, el("p", { className: "dim", textContent: q }), el("div", { className: "x-wait" })]);
+  openCard([cardHead("◆ ONE MOMENT"), look, el("div", { className: "x-wait" })]);
 }
 function showCard(q, reply, info) {
   const topic = info.topic ?? (/\b(news|headlines)\b|новост/i.test(q) ? "news" : "answer");
@@ -1426,11 +1659,14 @@ $("s-speak").onchange = () => saveSettings({ speak: $("s-speak").checked });
 $("s-wit").onchange = () => saveSettings({ wit: $("s-wit").checked });
 $("s-follow").onchange = () => saveSettings({ follow: $("s-follow").checked });
 $("s-auto").onchange = () => saveSettings({ auto: $("s-auto").checked });
+$("s-check").onclick = () => checkVoice();
+$("no-sound").onclick = () => { go("settings"); $("voice-check").scrollIntoView({ block: "center" }); checkVoice(); };
+$("asked-fix").onclick = () => { const i = $("ask-input"); i.value = $("asked-text").textContent; i.focus(); i.setSelectionRange(i.value.length, i.value.length); };
 $("s-preview").onclick = () => { takeKeys(); fillVoices(); speak(S.lang === "ru-RU" ? `К вашим услугам, ${S.name || "сэр"}.` : `At your service, ${S.name || "sir"}. All systems are online.`, true); };
 $("s-clear").onclick = () => { history = []; LS.set("history", []); $("log").replaceChildren(); $("card").hidden = true; $("home").classList.remove("compact"); caption(`At your service, ${S.name || "sir"}.`); $("s-msg").textContent = "Started a new conversation."; };
 $("s-forget").onclick = () => { for (const k of Object.keys(KEYS)) KEYS[k] = ""; saveKeys(); applySettings(); updateLive(); $("s-msg").textContent = "Your keys are removed from this phone."; };
 function showCaps() {
-  $("caps").textContent = `Voice input: ${mic ? "on" : "not in this browser (use Chrome)"}. Brain: ${brainOrder().map((id) => PROVIDERS[id].name).join(" › ") || "no key yet"}.`;
+  $("caps").textContent = `Voice input: ${mic ? "on" : "not in this browser (use Chrome or Safari)"}. Brain: ${brainOrder().map((id) => PROVIDERS[id].name).join(" › ") || "no key yet"}.`;
 }
 
 // ---------------- Home Screen ----------------
@@ -1468,7 +1704,7 @@ $("ask").onsubmit = (e) => {
   e.preventDefault();
   const v = $("ask-input").value;
   $("ask-input").value = "";
-  if (listening) { heard = partial = ""; stopMic(); }
+  if (listening) { heard = partial = ""; stopMic(true); }
   send(v);
 };
 $("core").onclick = () => {

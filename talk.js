@@ -63,7 +63,7 @@
       if (turn !== mine) return "stopped";
       let how = await one(list[i], opts);
       if (turn !== mine) return "stopped";
-      if (how === "silent" || how === "stopped") { s.cancel(); await wait(150); if (turn !== mine) return "stopped"; how = await one(list[i], opts); }
+      if (how === "silent" || how === "stopped") { s.cancel(); await wait(150); if (turn !== mine) return "stopped"; how = await one(list[i], how === "silent" ? { ...opts, voice: null } : opts); if (how === "ok") opts = { ...opts, voice: null }; } // that voice may not be downloaded on this phone
       if (turn !== mine) return "stopped";
       if (how === "blocked") return "blocked";
       if (how === "silent" && i === 0) return "silent";

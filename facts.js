@@ -195,5 +195,16 @@
     try { const v = add(); return i === t.length && Number.isFinite(v) ? Number(v.toFixed(8)).toLocaleString("en-US", { maximumFractionDigits: 8 }) : null; } catch { return null; }
   }
 
-  globalThis.JarvisFacts = { find, money, sum, wit, isSchool, asText, REFUSED, LIVE, topicOf, tidy, setBase: (b) => { base = b ?? {}; } };
+  // Takes his name out of what was said: "hi jarvis" -> "hi", "hey Jarvis, what's the time?" -> "what's the time?".
+  const NAME = "(?:jarvis|jervis|javis|jarves|jarvish|джарвис)", HELLO = "(?:hey|hi|hello|hiya|yo|ok|okay|good (?:morning|afternoon|evening|night)|bye|goodbye|thanks|thank you|эй|привет|здравствуй(?:те)?|доброе утро|добрый (?:день|вечер)|спасибо)";
+  const FRONT = new RegExp(`^(?:(${HELLO})(?: there)?[\\s,!.]+)?${NAME}(?=$|[\\s,.!?:;])[\\s,.!?:;]*`, "i"), BACK = new RegExp(`[\\s,]+${NAME}[\\s.!?]*$`, "i");
+  function unwake(text) {
+    let t = String(text ?? "").trim();
+    const m = t.match(FRONT);
+    // Only his name and a greeting: the greeting is the message. "hey"/"ok Jarvis" alone just calls him.
+    if (m) t = t.slice(m[0].length) || (m[1] && !/^(hey|ok|okay|эй|yo)$/i.test(m[1]) ? m[1] : "");
+    else if (BACK.test(t) && !/(^|\s)(is|are|was|about|the|a|called|named|like|who|what|does|did|to|with|for|of|and|movie|film|кто|такой|про|как)$/i.test(t.replace(BACK, ""))) t = t.replace(BACK, "");
+    return t.replace(/[.!?]+$/, "").trim();
+  }
+  globalThis.JarvisFacts = { unwake, find, money, sum, wit, isSchool, asText, REFUSED, LIVE, topicOf, tidy, setBase: (b) => { base = b ?? {}; } };
 })();

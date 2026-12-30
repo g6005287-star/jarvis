@@ -103,6 +103,13 @@
       Number.isFinite(d.rain) && el("small", { textContent: `${d.rain}% wet` }))));
   }
 
+  // ---------------- Where a looked-up answer came from ----------------
+  function sources(list) {
+    const ok = (list ?? []).filter((s) => /^https?:\/\//.test(s.url)).slice(0, 4);
+    if (!ok.length) return null;
+    return el("div", { className: "x-sources" }, el("small", { textContent: "Sources" }), ...ok.map((s) => el("a", { href: s.url, target: "_blank", rel: "noopener noreferrer", textContent: `${s.title || new URL(s.url).hostname}${s.source ? ` · ${s.source}` : ""}` })));
+  }
+
   // ---------------- Remarks: one in every three or four replies ----------------
   const SERIOUS = /\b(died|dead|death|dying|die|dies|killed|kill|funeral|suicid\w*|hospital|cancer|sick|ill|pain|hurts?|injur\w*|emergency|ambulance|depress\w*|sad|crying|lonely|scared|afraid|anxious|divorce|broke up|abuse\w*|attack\w*|war|police|accident|victims?|grief|miss (him|her|them))\b|умер|смерт|погиб|похорон|суицид|боль|груст|скорую|войн|авари|страшно/i;
   const JOKE_ASKED = /\b(jokes?|make me laugh|something funny|cheer me up)\b|шутк|анекдот/i;
@@ -140,7 +147,7 @@
       const w = load();
       w.left = (Number.isFinite(w.left) ? w.left : 3) - 1;
       store(w);
-      if (w.left > 0 || SERIOUS.test(text) || JOKE_ASKED.test(text)) return null;
+      if (w.left > 0 || SERIOUS.test(text) || JOKE_ASKED.test(text) || /\b(news|headlines)\b|новост/i.test(text)) return null;
       return w.next === "joke" && !cyrillic(text) ? "joke" : "topic";
     },
     // Once a remark was made, the next one comes three or four replies later.
@@ -172,11 +179,14 @@
 .x-days small { font-size: 11.5px; color: var(--dim); }
 .x-days i { font-style: normal; font-size: 24px; line-height: 1.2; color: var(--cyan); }
 .x-days b { font-weight: 500; font-size: 13.5px; white-space: nowrap; }
+.x-sources { display: grid; gap: 4px; margin-top: 12px; font-size: 13px; }
+.x-sources small { color: var(--dim); }
+.x-sources a { color: var(--cyan); text-decoration: none; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .x-aside { margin: 0 0 12px; padding: 2px 0 2px 12px; border-left: 2px solid var(--cyan); font-style: italic; font-size: 14.5px; line-height: 1.45; color: var(--text); }
 .x-wait { height: 2px; margin: 10px 0 4px; overflow: hidden; background: rgba(63,208,232,.15); }
 .x-wait::before { content: ""; display: block; width: 35%; height: 100%; background: var(--cyan); animation: x-slide 1.1s ease-in-out infinite alternate; }
 @keyframes x-slide { from { transform: translateX(0); } to { transform: translateX(186%); } }
 @media (prefers-reduced-motion: reduce) { .x-wait::before { animation: none; width: 100%; } }`;
   document.head.append(el("style", { textContent: css }));
-  window.JarvisExtras = { lookBox, forecast, wit, subjectOf, fits };
+  window.JarvisExtras = { lookBox, forecast, sources, wit, subjectOf, fits };
 })();

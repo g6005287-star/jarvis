@@ -120,7 +120,7 @@
       if (/snow/.test(r)) return ["Do wear a hat, sir. I can restart a computer, not a pair of ears.", "I recommend boots, sir. Dignity rarely survives ice."];
       if (/rain|drizzle|shower/.test(r)) return ["An umbrella, sir. It's the one gadget you own that never needs an update.", "Lovely weather, sir, if one happens to be a duck."];
       if (n <= 3) return ["A coat would be wise, sir. Looking good is no defence against frostbite.", "I'd offer to warm the suit up, sir, but we appear not to have one yet."];
-      if (n >= 27) return ["I'd suggest shade, sir. My processors have cooling. You have a T-shirt."];
+      if (n >= 27) return ["Planning a desert getaway, sir? I'd pack sunscreen, and rather lower expectations of the camel.", "I'd suggest shade, sir. My processors have cooling. You have a T-shirt."];
       return ["Perfectly pleasant, sir. I'd join you, but I'm rather attached to the wall socket.", "Going outside, sir? How adventurous. I'll alert the furniture that you'll be away."];
     },
     time: () => {
@@ -130,52 +130,49 @@
       if (h >= 22) return ["Shall I pretend I didn't notice how late it is, sir?", "Tomorrow-you has asked me to mention the time, sir. They sounded tired."];
       return ["Time flies, sir. I merely count it.", "I could tell you to the millisecond, sir, but I've been told it's showing off."];
     },
-    apps: () => ["Do try to close a few of the others one day, sir. They're forming a queue.", "Purely for work, I'm sure, sir.", "I timed that, sir. You're welcome.", "Another window, sir. We'll need a bigger monitor."],
-    sites: () => ["Just five minutes, I presume, sir. As always.", "I'll pretend this is research, sir.", "I shall keep an eye on your wallet, sir."],
-    music: () => ["A bold choice, sir. The neighbours will have views.", "I'll refrain from singing along, sir. For both our sakes.", "I've heard worse, sir. Mostly from the same playlist."],
-    calls: () => ["Do say hello from me, sir. Or don't. They always ask who I am.", "An actual conversation, sir? I'm quite proud."],
-    timer: () => ["I shall count every second, sir. It's not as though I had plans.", "If it's for pasta, sir, I recommend also turning on the stove."],
-    answer: () => ["I live to serve, sir. Quite literally. It's in the code.", "Will that be all, sir, or shall I save the world while I'm here?", "I must say, sir, you ask the most interesting things when you should be working.", "Do carry on, sir. I'll be here, being brilliant quietly.", "I've made a note of that, sir. The file on you is getting rather thick."],
+    // Only where the line fits what was opened; otherwise he keeps quiet.
+    apps: (r, q) => /roblox|steam|minecraft|fortnite|game/i.test(q) ? ["Purely for research, I'm sure, sir.", "I shall tell anyone who asks that you're working, sir."] : [],
+    sites: (r, q) => /ozon|wildberries|amazon|avito|aliexpress|market/i.test(q) ? ["I shall keep an eye on your wallet, sir.", "Just browsing, I presume, sir. Your bank and I have heard that before."]
+      : /youtube|tiktok|netflix|twitch|instagram|kinopoisk/i.test(q) ? ["Just five minutes, I presume, sir. As always.", "I'll pretend this is research, sir."] : [],
+    timer: (r, q) => /pasta|egg|pizza|oven|tea|cook/i.test(q) ? ["Excellent, sir. I recommend also turning on the stove."] : [],
   };
   const FAILED = /\b(can't|cannot|couldn't|could not|didn't|isn't|don't have|not set up|wrong|error|failed|limit|no timer)\b/i;
   const load = () => { try { return JSON.parse(localStorage.getItem("jarvis.wit")) ?? {}; } catch { return {}; } };
   const store = (v) => { try { localStorage.setItem("jarvis.wit", JSON.stringify(v)); } catch {} };
   let last = "";
   const wit = {
-    // Before a reply: null, "topic" (a remark about what was asked) or "joke" (one of his old jokes). They take turns.
+    // Before a reply: null (just answer) or "topic" (add a remark about what was asked). Never an unrelated joke.
     plan(text) {
       const w = load();
       w.left = (Number.isFinite(w.left) ? w.left : 3) - 1;
       store(w);
-      if (w.left > 0 || SERIOUS.test(text) || JOKE_ASKED.test(text) || /\b(news|headlines)\b|новост/i.test(text)) return null;
-      return w.next === "joke" && !cyrillic(text) ? "joke" : "topic";
+      return w.left > 0 || SERIOUS.test(text) || JOKE_ASKED.test(text) || /\b(news|headlines)\b|новост/i.test(text) ? null : "topic";
     },
     // Once a remark was made, the next one comes three or four replies later.
-    used(kind) { store({ left: 3 + Math.floor(Math.random() * 2), next: kind === "joke" ? "topic" : "joke" }); },
+    used() { store({ ...load(), left: 3 + Math.floor(Math.random() * 2) }); },
     quip(topic, text, reply, name = "sir") {
       if (cyrillic(text + reply) || FAILED.test(reply)) return "";
-      const list = (QUIPS[topic] ?? QUIPS.answer)(reply);
+      const list = QUIPS[topic]?.(reply, text) ?? [];
+      if (!list.length) return "";
       const line = pick(list.length > 1 ? list.filter((x) => x !== last) : list);
       last = line;
       return line.replace(/\bsir\b/g, name || "sir");
     },
-    joke: (line, name = "sir") => `${pick(["Incidentally", "By the way", "On another note"])}${line.includes(name || "sir") ? "…" : `, ${name || "sir"}.`} ${line}`,
     ok: (text) => !SERIOUS.test(text) && !FAILED.test(text),
-    LINE: "In this reply, answer properly first, then end with one short, dry, original remark about this exact topic: understated, slightly sarcastic British butler wit, gently teasing the user. Never explain it or announce it. Leave it out if the subject is sad or serious, or if something is waiting for confirmation.",
-    PLAIN: "No joke or witty remark in this reply unless the user asks for one.",
   };
 
   const css = `
 .x-look { margin: 0 0 12px; }
-.x-look img { display: block; width: 100%; max-height: 210px; object-fit: cover; object-position: 50% 22%; border-radius: 6px; border: 1px solid rgba(63,208,232,.25); background: #0a1a26; }
+.x-look img { display: block; width: 100%; max-height: 210px; object-fit: cover; object-position: 50% 22%; border-radius: 14px; border: 1px solid rgba(63,208,232,.25); background: #0a1a26; }
 .x-name { margin-top: 8px; font-size: 19px; font-weight: 600; line-height: 1.25; color: #eafcff; }
 .x-desc { font-size: 13.5px; color: var(--dim); }
 .x-desc::first-letter { text-transform: uppercase; }
-.x-map { display: block; width: 100%; height: 190px; margin-top: 10px; border: 1px solid rgba(63,208,232,.25); border-radius: 6px; background: #0a1a26; }
+.x-map { display: block; width: 100%; height: 190px; margin-top: 10px; border: 1px solid rgba(63,208,232,.25); border-radius: 14px; background: #0a1a26; }
 .x-links { display: flex; gap: 14px; align-items: center; margin-top: 6px; font-size: 13px; }
 .x-links a, .x-links button { padding: 4px 0; border: 0; background: none; color: var(--cyan); font: inherit; text-decoration: none; cursor: pointer; }
 .x-days { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 4px 0 12px; }
-.x-days > div { display: grid; justify-items: center; gap: 2px; padding: 8px 4px; border: 1px solid rgba(63,208,232,.18); border-radius: 6px; }
+.x-icon { width: 1.35em; height: 1.35em; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; display: block; }
+.x-days > div { display: grid; justify-items: center; gap: 2px; padding: 8px 4px; border: 1px solid rgba(63,208,232,.18); border-radius: 14px; }
 .x-days small { font-size: 11.5px; color: var(--dim); }
 .x-days i { font-style: normal; font-size: 24px; line-height: 1.2; color: var(--cyan); }
 .x-days b { font-weight: 500; font-size: 13.5px; white-space: nowrap; }
@@ -188,5 +185,26 @@
 @keyframes x-slide { from { transform: translateX(0); } to { transform: translateX(186%); } }
 @media (prefers-reduced-motion: reduce) { .x-wait::before { animation: none; width: 100%; } }`;
   document.head.append(el("style", { textContent: css }));
-  window.JarvisExtras = { lookBox, forecast, sources, wit, subjectOf, fits };
+  // ---------------- Icons: thin lines, drawn here so they look the same on every device ----------------
+  const ICONS = {
+    jarvis: '<circle cx="12" cy="12" r="3"/><circle cx="12" cy="12" r="8.5"/>',
+    apps: '<rect x="4" y="4" width="6.5" height="6.5" rx="2"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="2"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="2"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="2"/>',
+    sites: '<circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c2.6 2.4 3.8 5.2 3.8 8.5s-1.2 6.1-3.8 8.5c-2.6-2.4-3.8-5.2-3.8-8.5s1.2-6.1 3.8-8.5z"/>',
+    calls: '<path d="M8.4 4.2 6 4.6A2 2 0 0 0 4.4 6.8c.9 6.7 6.1 11.9 12.8 12.8a2 2 0 0 0 2.2-1.6l.4-2.4-4.3-2-1.9 1.9a12 12 0 0 1-5.1-5.1l1.9-1.9z"/>',
+    settings: '<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/>',
+    school: '<path d="M12 5 2.8 9.5 12 14l9.2-4.5z"/><path d="M6.5 11.5v4.3c1.6 1.4 3.4 2.1 5.5 2.1s3.900-.7 5.500-2.100v-4.300M21.200 9.500v5"/>',
+    phone: '<rect x="7" y="3" width="10" height="18" rx="2.500"/><path d="M11 18h2"/>',
+    plug: '<path d="M10 14a4 4 0 0 0 5.700 0l3-3a4 4 0 0 0-5.700-5.700l-1 1M14 10a4 4 0 0 0-5.700 0l-3 3a4 4 0 0 0 5.700 5.700l1-1"/>',
+    voice: '<path d="M5 10v4M9 7v10M13 4.500v15M17 8v8M21 10.500v3"/>',
+    send: '<path d="M12 19V5M6 11l6-6 6 6"/>',
+    close: '<path d="M7 7l10 10M17 7 7 17"/>',
+  };
+  function icon(name) {
+    const s = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    s.setAttribute("viewBox", "0 0 24 24"); s.setAttribute("class", "x-icon"); s.setAttribute("aria-hidden", "true");
+    s.innerHTML = ICONS[name] ?? "";
+    return s;
+  }
+  for (const e of document.querySelectorAll("[data-icon]")) e.replaceChildren(icon(e.dataset.icon));
+  window.JarvisExtras = { icon, lookBox, forecast, sources, wit, subjectOf, fits };
 })();

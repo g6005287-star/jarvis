@@ -153,5 +153,47 @@
 
   const LIVE = /\b(news|headlines?|latest|breaking|current(ly)?|right now|scores?|match(es)?|who won|winner|winning|prices?|worth|exchange rate|stocks?|shares?|bitcoin|btc|ethereum|open now|release date|released?|coming out|elections?|president|prime minister|ceo|happen(ed|ing)|this (week|month|year|season)|yesterday|recent(ly)?|look up|search|google)\b|\b20(2[5-9]|3\d)\b|\b(usd|eur|gbp|rub)\b|\d ?[$€£₽]|[$€£₽] ?\d|\d\s*(dollars?|euros?|pounds?|rubles?|roubles?|yuan|yen|tenge)\b.*\b(in|to|into)\b|\b(dollar|euro|pound|ruble|rouble) (rate|to)\b|доллар|евро|новост|курс|счёт|кто выиграл|цена|сейчас|последн|найди|погугли|случилось/i;
 
-  globalThis.JarvisFacts = { find, money, asText, REFUSED, LIVE, topicOf, tidy, setBase: (b) => { base = b ?? {}; } };
+  // Jarvis's remarks. He keeps the ones he made, so he can come back to a good one and never repeats himself.
+  // A remembered remark is { about: what was asked, line: what he said }.
+  const remembered = (list) => {
+    const l = (list ?? []).slice(-8);
+    return l.length ? `\nRemarks you made earlier, which you remember (newest last):\n${l.map((x) => `- when asked "${String(x.about).slice(0, 80)}": "${String(x.line).slice(0, 200)}"`).join("\n")}\nIf one of them truly connects to what is asked now, you may come back to it as a running joke. Never repeat one word for word.` : "";
+  };
+  const wit = {
+    remembered,
+    PLAIN: "No joke or witty remark in this reply unless the user asks for one.",
+    line: (list) => `In this reply, answer properly first. Then write || and after it one short, dry remark about exactly what was asked: understated, slightly sarcastic British butler wit, gently teasing the user, built on a real detail of the question or the answer. For example, asked about the weather in Dubai: "|| Planning a desert getaway, sir? I shall alert the sunscreen industry." Never a stock joke, a pun about computers or anything unrelated, and never explain it. Leave out the || and the remark if the subject is sad or serious.${remembered(list)}`,
+    joke: (list, recent) => `The user asks for a joke. Tell one short, original joke of one to three sentences in your dry butler style, about something from the user's own day${recent ? ` (they recently asked about: ${recent})` : ""} or the time of day. No stock jokes, no puns about computers, no introduction.${remembered(list)}`,
+    // "answer || remark" -> both parts. Small brains sometimes forget the ||.
+    split(text) {
+      const [a, ...b] = String(text ?? "").split("||");
+      const answer = a.trim(), aside = b.join(" ").replace(/\|/g, "").trim().replace(/^["“](.*)["”]$/s, "$1");
+      return answer ? { answer, aside } : { answer: aside, aside: "" };
+    },
+    add: (list, about, line) => [...(list ?? []), { about: String(about).slice(0, 120), line: String(line).slice(0, 300) }].slice(-40),
+  };
+
+  // Is this about a child's own marks or homework (and not "help me with my homework on volcanoes")?
+  function isSchool(text, child = "") {
+    const t = String(text).toLowerCase(), c = child.trim().toLowerCase();
+    const kid = /\b(his|her|their|son|daughter|child|kid|boy|girl|school|he|she)\b|(^|\s)(сын|дочь|дочк|дочер|реб[её]н|у него|у не[её]|его|е[её]|школ)/.test(t) || (c.length > 1 && t.includes(c));
+    if (/дневник|что (им |ему |ей )?задали|(^|\s)(дз|домашк\S*)(\s|[?.!,]|$)|домашн\S+ (задани|работ)/.test(t)) return !/помоги|реши|объясни/.test(t);
+    if (/\b(home ?work|hw|assignments?)\b/.test(t)) return !/\b(help me|help with|solve|explain|write|joke)\b/.test(t) && (kid || /\b(what|any|is there|tell me|show|check|read|due|tomorrow)\b/.test(t));
+    return (/\b(marks?|grades?|report card|gradebook|school diary)\b/.test(t) || /оценк/.test(t)) && (kid || /^(show|read|check|what are|tell me)\b.{0,12}\b(marks|grades)\b.{0,12}$|^(какие |покажи |прочитай )?оценки/.test(t));
+  }
+
+  // Sums, without needing a brain: "15% of 80", "what's 12 x 7".
+  function sum(text) {
+    let t = String(text).toLowerCase().replace(/^(what('?s| is)|how much is|calculate|сколько будет)\s+/, "").replace(/[?=]/g, "").trim();
+    if (/^\d+[-/]\d+([-/]\d+)?$/.test(t) && (t.includes("-") || t.split("/").every((n) => n <= 31)) && !/calculate|how much|=/i.test(text)) return null; // 9/11, 24/7, a date or a season
+    t = t.replace(/(\d),(\d{3})\b/g, "$1$2").replace(/(\d+(?:\.\d+)?)\s*(?:%|percent) of\s*/g, "$1/100*").replace(/(\d)\s*x\s*(?=\d)/g, "$1*").replace(/\b(times|multiplied by)\b|×/g, "*").replace(/\bdivided by\b|÷/g, "/").replace(/\bplus\b/g, "+").replace(/\bminus\b/g, "-").replace(/\s+/g, "");
+    if (!/^[\d.+\-*/()]{3,60}$/.test(t) || !/\d[+\-*/]+[\d(-]/.test(t) || /\*\*|\/\//.test(t)) return null;
+    let i = 0; // a tiny calculator: + and -, then * and /, then brackets
+    const num = () => { if (t[i] === "-") { i++; return -num(); } if (t[i] === "(") { i++; const v = add(); if (t[i++] !== ")") throw 0; return v; } const m = t.slice(i).match(/^\d*\.?\d+/); if (!m) throw 0; i += m[0].length; return Number(m[0]); };
+    const mul = () => { let v = num(); while (t[i] === "*" || t[i] === "/") v = t[i++] === "*" ? v * num() : v / num(); return v; };
+    const add = () => { let v = mul(); while (t[i] === "+" || t[i] === "-") v = t[i++] === "+" ? v + mul() : v - mul(); return v; };
+    try { const v = add(); return i === t.length && Number.isFinite(v) ? Number(v.toFixed(8)).toLocaleString("en-US", { maximumFractionDigits: 8 }) : null; } catch { return null; }
+  }
+
+  globalThis.JarvisFacts = { find, money, sum, wit, isSchool, asText, REFUSED, LIVE, topicOf, tidy, setBase: (b) => { base = b ?? {}; } };
 })();

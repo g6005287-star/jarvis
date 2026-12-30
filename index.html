@@ -61,7 +61,20 @@ main.compact .caption:empty { display: none; }
 .state.on { color: #041018; background: var(--cyan); box-shadow: 0 0 24px rgba(63, 208, 232, 0.6); }
 .hint { font: 400 10.5px var(--mono); letter-spacing: 0.2em; color: var(--dim); text-align: center; text-transform: uppercase; }
 
-.card { margin: 16px auto 0; max-width: 560px; padding: 14px 16px; border: 1px solid var(--line2); border-radius: 6px; background: var(--panel); animation: pop 0.35s ease-out; }
+/* The little window: opens by itself above the ask box with what you asked about. */
+.card { width: calc(100% - 24px); max-width: 560px; max-height: 50vh; max-height: 50dvh; margin: 0 auto 10px; padding: 0 16px 14px; overflow-y: auto; overscroll-behavior: contain; border: 1px solid var(--cyan); border-radius: 10px; background: #071421; box-shadow: 0 10px 44px rgba(0, 0, 0, 0.7), 0 0 28px rgba(63, 208, 232, 0.2); animation: pop 0.35s cubic-bezier(0.2, 0.9, 0.3, 1.2); }
+.card-head { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 0 -16px 8px; padding: 6px 6px 6px 16px; background: #071421; border-bottom: 1px solid var(--line); }
+.card-head h3 { margin: 0 !important; }
+.card-head button { width: 44px; height: 40px; border: 0; background: none; color: var(--text); font-size: 17px; }
+main.win .clock { display: none; }
+main.win .core-wrap { width: min(40vw, 170px, 16.5vh); }
+#core { display: grid; place-items: center; white-space: nowrap; padding: 0; }
+main.compact #core { inset: 5%; font-size: clamp(12px, 4vw, 17px); letter-spacing: 0.1em; }
+main.win #core { font-size: clamp(9px, 2vh, 15px); }
+.card .x-look img { max-height: 19vh; }
+.card .x-look:has(.x-map) img { display: none; }
+.card .x-map { height: 18vh; margin-top: 0; }
+@media (max-width: 350px) { .live { letter-spacing: 0.08em; white-space: nowrap; } nav.dock button { font-size: 9.5px; letter-spacing: 0.06em; } }
 @keyframes pop { from { opacity: 0; transform: translateY(10px) scale(0.98); } to { opacity: 1; transform: none; } }
 .card h3 { margin: 0 0 8px; font: 500 12px var(--mono); letter-spacing: 0.3em; color: var(--cyan2); }
 .card p { margin: 0 0 10px; }
@@ -146,9 +159,10 @@ label.set a, .note a { color: var(--cyan2); }
       <div id="state" class="state">◆ STANDBY</div>
       <div id="hint" class="hint">Tap the core or the mic to talk</div>
     </div>
-    <section id="card" class="card" hidden></section>
     <div id="log" class="log" aria-live="polite"></div>
   </main>
+
+  <section id="card" class="card" aria-live="polite" hidden></section>
 
   <form id="ask" class="ask" autocomplete="off">
     <button id="mic" class="round" type="button" aria-label="Speak" hidden>🎙</button>
@@ -222,6 +236,7 @@ label.set a, .note a { color: var(--cyan2); }
     <div class="btns" style="margin:-4px 0 14px"><button id="s-preview" class="btn" type="button">▶ Hear this voice</button></div>
     <label class="tog">Speak replies out loud<input id="s-speak" type="checkbox" checked></label>
     <label class="tog">Listen for a follow-up after answering<input id="s-follow" type="checkbox" checked></label>
+    <label class="tog">Jokes now and then (one in 3 or 4 replies)<input id="s-wit" type="checkbox" checked></label>
     <label class="tog">Send as soon as I stop talking<input id="s-auto" type="checkbox" checked></label>
     <div class="btns"><button id="s-clear" class="btn" type="button">New conversation</button><button id="s-forget" class="btn" type="button">Remove my keys from this phone</button></div>
     <div id="s-msg" class="msg"></div>
@@ -234,7 +249,9 @@ label.set a, .note a { color: var(--cyan2); }
   </div>
 </section>
 
+<script src="extras.js"></script>
 <script>
+const X = window.JarvisExtras; // pictures, maps, forecast and remarks
 {
 const $ = (id) => document.getElementById(id);
 const el = (tag, props = {}, ...kids) => {
@@ -251,7 +268,7 @@ const LS = {
 const cap = (s) => String(s).replace(/^./, (c) => c.toUpperCase());
 
 // ---------------- Settings and saved things (all on this phone) ----------------
-const DEFAULTS = { name: "sir", city: "", voice: "auto", lang: "en-GB", speak: true, follow: true, auto: true, brain: "fastest", sitesAdded: [], sitesHidden: [] };
+const DEFAULTS = { name: "sir", city: "", voice: "auto", lang: "en-GB", speak: true, follow: true, auto: true, wit: true, brain: "fastest", sitesAdded: [], sitesHidden: [] };
 const S = { ...DEFAULTS, ...LS.get("settings", {}) };
 const KEYS = { groq: "", gemini: "", cerebras: "", eleven: "", ...LS.get("keys", {}) };
 let contacts = LS.get("contacts", []);
@@ -554,7 +571,8 @@ async function weather(place, day) {
     const chance = typeof rain === "number" && rain >= 20 ? `, ${rain}% chance of rain or snow` : "";
     const range = `${deg(d.temperature_2m_min?.[i] ?? 0)} to ${deg(d.temperature_2m_max?.[i] ?? 0)}`;
     const at = where.name ? ` in ${where.name}` : "";
-    return { text: day === "tomorrow" ? `Tomorrow${at}: ${SKY[d.weather_code?.[1]] ?? "mixed weather"}, ${range}${chance}.` : `It's ${deg(c.temperature_2m)} and ${SKY[c.weather_code] ?? "mixed weather"}${at}, feels like ${deg(c.apparent_temperature)}. Today ${range}${chance}.` };
+    const days = (d.time ?? d.temperature_2m_max ?? []).slice(0, 3).map((_, n) => ({ date: d.time?.[n], code: d.weather_code?.[n], min: d.temperature_2m_min?.[n], max: d.temperature_2m_max?.[n], rain: d.precipitation_probability_max?.[n] }));
+    return { days, text: day === "tomorrow" ? `Tomorrow${at}: ${SKY[d.weather_code?.[1]] ?? "mixed weather"}, ${range}${chance}.` : `It's ${deg(c.temperature_2m)} and ${SKY[c.weather_code] ?? "mixed weather"}${at}, feels like ${deg(c.apparent_temperature)}. Today ${range}${chance}.` };
   } catch {
     return { text: "I can't reach the weather service right now. Check the internet connection." };
   }
@@ -681,15 +699,20 @@ async function send(textRaw) {
   const t0 = performance.now();
   const ctl = new AbortController();
   busy = ctl;
+  const remark = S.wit ? X.wit.plan(text) : null;
+  const web = NEEDS_WEB.test(text);
+  let look = null;
   try {
     const local = await quick(text);
     if (busy !== ctl) return;
-    if (local) return finish(text, local.reply, { who: "Jarvis", ms: performance.now() - t0, voice, ...local });
+    if (local) return finish(text, local.reply, { who: "Jarvis", ms: performance.now() - t0, voice, remark, ...local });
     setMode("thinking");
     caption("…");
+    look = X.lookBox(text);
+    waitCard(text, look);
     const slow = setTimeout(() => { if (busy === ctl) $("hint").textContent = "Still thinking… tap the core to cancel"; }, 6000);
-    const msgs = [{ role: "system", content: persona() }, ...history.slice(-10), { role: "user", content: text }];
-    let res = NEEDS_WEB.test(text) ? await searchAnswer(persona(), text, ctl.signal) : null;
+    const msgs = [{ role: "system", content: `${persona()}\n${remark === "topic" ? X.wit.LINE : X.wit.PLAIN}` }, ...history.slice(-10), { role: "user", content: text }];
+    let res = web ? await searchAnswer(persona(), text, ctl.signal) : null;
     if (!res) res = { text: await think(msgs, ctl.signal), sources: [] };
     clearTimeout(slow);
     if (busy !== ctl) return;
@@ -697,7 +720,7 @@ async function send(textRaw) {
     history.push({ role: "user", content: text }, { role: "assistant", content: reply });
     history = history.slice(-12);
     LS.set("history", history);
-    finish(text, reply, { who: PROVIDERS[lastBrain.id].name, model: lastBrain.model, ms: performance.now() - t0, sources: res.sources, voice });
+    finish(text, reply, { who: PROVIDERS[lastBrain.id].name, model: lastBrain.model, ms: performance.now() - t0, sources: res.sources, voice, look, remark: web ? null : remark });
   } catch (e) {
     if (busy !== ctl || ctl.signal.aborted) return;
     if (e?.message === "NO_KEY") return finish(text, `To answer that I need a brain, ${S.name || "sir"}. Add a free key in Settings: it takes a minute.`, { who: null, topic: "nokey", warn: true });
@@ -711,11 +734,17 @@ async function finish(q, reply, info) {
   setMode("standby");
   $("home").classList.add("compact");
   caption(info.warn ? reply : "", !!info.warn);
-  addLog(null, reply);
+  // His own remark, one in every three or four replies: a joke, or a line about what was asked.
+  if (info.remark && !info.warn && !info.silent) {
+    if (info.remark === "joke") info.aside = X.wit.ok(reply) ? X.wit.joke(joke(), S.name) : "";
+    else if (!info.model) info.aside = X.wit.quip({ open: "sites" }[info.topic] ?? info.topic ?? "answer", q, reply, S.name);
+    if (info.aside || (info.remark === "topic" && info.model)) X.wit.used(info.remark);
+  }
+  addLog(null, info.aside ? `${reply} ${info.aside}` : reply);
   showCard(q, reply, info);
   updateLive();
   if (info.silent) return;
-  await speak(reply);
+  await speak(info.aside ? `${reply} ${info.aside}` : reply);
   if (info.voice && S.follow && mic && !busy && mode === "standby" && !info.warn) startMic(true);
 }
 
@@ -778,7 +807,7 @@ async function quick(raw) {
     if (city && city.split(/\s+/).length <= 4 && !WEATHER.test(city)) {
       saveSettings({ city: cap(city) });
       const w = await weather(null, /tomorrow|завтра/i.test(q) ? "tomorrow" : "today");
-      return { reply: w.text, topic: "weather" };
+      return { reply: w.text, topic: "weather", days: w.days };
     }
   }
   if (!t) return { reply: pick([`At your service, ${sir}.`, `Yes, ${sir}?`]) };
@@ -811,7 +840,7 @@ async function quick(raw) {
     const skip = /^(the (morning|evening|afternoon|area)|my (area|city)|here|town)$/i;
     const w = await weather(place && !skip.test(place) ? place : null, day);
     if (w.ask) { askingCity = raw; return { reply: `Which city are you in, ${sir}? I'll remember it.` }; }
-    return { reply: w.text, topic: "weather" };
+    return { reply: w.text, topic: "weather", days: w.days };
   }
 
   // Timers.
@@ -882,16 +911,36 @@ function beep() {
 const TITLES = { answer: "◆ ANSWER", weather: "☁ WEATHER", news: "≣ NEWS", joke: "☺ JOKE", time: "◷ TIME", timer: "◷ TIMER", calls: "✆ CALLS & TEXTS", open: "▦ OPEN", nokey: "◆ SET UP" };
 const chip = (label, onclick, main) => el("button", { type: "button", className: `chip${main ? " main" : ""}`, textContent: label, onclick });
 let timerTick = null;
-function showCard(q, reply, info) {
+const cardHead = (title) => el("div", { className: "card-head" }, el("h3", { textContent: title }), el("button", { type: "button", ariaLabel: "Close this window", textContent: "✕", onclick: closeCard }));
+function closeCard() {
+  clearInterval(timerTick);
+  $("card").hidden = true;
+  $("home").classList.remove("win");
+}
+function openCard(parts) {
   const card = $("card");
+  const fresh = card.hidden;
+  card.replaceChildren(...parts.filter(Boolean));
+  card.hidden = false;
+  card.scrollTop = 0;
+  $("home").classList.add("compact", "win");
+  if (fresh) { card.style.animation = "none"; void card.offsetWidth; card.style.animation = ""; }
+  $("home").scrollTo({ top: 0, behavior: "smooth" });
+}
+// Opens straight away, before the answer is ready; the picture appears as soon as it's found.
+function waitCard(q, look) {
+  clearInterval(timerTick);
+  openCard([cardHead("◆ ONE MOMENT"), look, el("p", { className: "dim", textContent: q }), el("div", { className: "x-wait" })]);
+}
+function showCard(q, reply, info) {
   const topic = info.topic ?? (/\b(news|headlines)\b|новост/i.test(q) ? "news" : "answer");
-  const parts = [el("h3", { textContent: TITLES[topic] ?? TITLES.answer })];
+  const parts = [cardHead(TITLES[topic] ?? TITLES.answer), info.look];
   const p = el("p", { textContent: reply });
   clearInterval(timerTick);
   if (topic === "weather") {
     const temp = reply.match(/-?\d+°/)?.[0];
     if (temp) parts.push(el("div", { className: "big", textContent: temp }));
-    parts.push(p, el("div", { className: "chips" }, chip("Tomorrow", () => send("What's the weather tomorrow?")), chip("Do I need an umbrella?", () => send("Will it rain today?"))));
+    parts.push(X.forecast(info.days), p, el("div", { className: "chips" }, chip("Tomorrow", () => send("What's the weather tomorrow?")), chip("Do I need an umbrella?", () => send("Will it rain today?"))));
   } else if (topic === "time") {
     const d = new Date();
     parts.push(el("div", { className: "big", textContent: `${pad(d.getHours())}:${pad(d.getMinutes())}` }), el("p", { className: "dim", textContent: d.toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", year: "numeric" }) }));
@@ -924,10 +973,12 @@ function showCard(q, reply, info) {
   const src = (info.sources ?? []).filter((s) => /^https:\/\//.test(s.url)).slice(0, 3);
   if (src.length) parts.push(el("div", { className: "sources" }, el("span", { className: "dim", textContent: "Sources" }), ...src.map((s) => link(s.url, { textContent: s.title || new URL(s.url).hostname }))));
   if (info.who) parts.push(el("div", { className: "by", textContent: `answered by ${info.who}${info.model ? " · " + String(info.model).split("/").pop() : ""} · ${!info.model && info.ms < 1000 ? "instant" : (info.ms / 1000).toFixed(1) + " s"}` }));
-  card.replaceChildren(...parts);
-  card.hidden = false;
-  card.style.animation = "none"; void card.offsetWidth; card.style.animation = "";
-  $("home").scrollTo({ top: 0, behavior: "smooth" });
+  // The remark goes right after the answer, before the buttons.
+  if (info.aside) {
+    const at = parts.findIndex((x) => x?.className === "chips");
+    parts.splice(at < 0 ? parts.length - (info.who ? 1 : 0) : at, 0, el("p", { className: "x-aside", textContent: info.aside }));
+  }
+  openCard(parts);
 }
 
 function updateLive() {
@@ -1043,6 +1094,7 @@ function applySettings() {
   $("s-speak").checked = S.speak;
   $("s-follow").checked = S.follow;
   $("s-auto").checked = S.auto;
+  $("s-wit").checked = S.wit;
   for (const [id, box] of Object.entries(keyBox)) { $(box).value = ""; $(box).placeholder = ready(id) ? "Saved ✓ (paste a new one to replace it)" : $(box).dataset.ph ?? $(box).placeholder; }
   fillVoices();
   showCaps();
@@ -1089,6 +1141,7 @@ $("s-brain").onchange = () => { saveSettings({ brain: $("s-brain").value }); upd
 $("s-voice").onchange = () => saveSettings({ voice: $("s-voice").value });
 $("s-lang").onchange = () => { saveSettings({ lang: $("s-lang").value }); tick(); };
 $("s-speak").onchange = () => saveSettings({ speak: $("s-speak").checked });
+$("s-wit").onchange = () => saveSettings({ wit: $("s-wit").checked });
 $("s-follow").onchange = () => saveSettings({ follow: $("s-follow").checked });
 $("s-auto").onchange = () => saveSettings({ auto: $("s-auto").checked });
 $("s-preview").onclick = () => { takeKeys(); fillVoices(); speak(S.lang === "ru-RU" ? `К вашим услугам, ${S.name || "сэр"}.` : `At your service, ${S.name || "sir"}. All systems are online.`, true); };
@@ -1114,7 +1167,7 @@ $("ask").onsubmit = (e) => {
   send(v);
 };
 $("core").onclick = () => {
-  if (busy) { busy.abort(); busy = null; setMode("standby"); caption("Cancelled."); return; }
+  if (busy) { busy.abort(); busy = null; setMode("standby"); closeCard(); caption("Cancelled."); return; }
   if (mode === "speaking") return stopSpeaking();
   if (listening) return stopMic();
   if (mic) return startMic();

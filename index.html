@@ -1122,10 +1122,51 @@ $("core").onclick = () => {
 };
 $("mic").hidden = !mic;
 $("mic").onclick = () => (listening ? stopMic() : startMic());
+// A "Send to my phone" link from the PC: fill in keys, name, city, contacts and sites, then forget the link.
+function takeFromPc() {
+  const m = location.hash.match(/^#setup=([\w-]+)$/);
+  if (!m) return null;
+  window.history.replaceState(null, "", location.pathname + location.search);
+  try {
+    const d = JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(m[1].replace(/-/g, "+").replace(/_/g, "/")), (c) => c.charCodeAt(0))));
+    if (d?.v !== 1) throw new Error("version");
+    const clean = (v, n) => String(v ?? "").replace(/[\s<>]/g, "").slice(0, n);
+    let keys = 0;
+    for (const id of ["gemini", "groq", "cerebras", "eleven"]) if (d.keys?.[id]) { KEYS[id] = clean(d.keys[id], 200); keys++; }
+    saveKeys();
+    LS.set("geminiModels", null);
+    const patch = {};
+    if (d.name) patch.name = String(d.name).slice(0, 30);
+    if (d.city) patch.city = String(d.city).slice(0, 60);
+    if (["fastest", "gemini", "groq", "cerebras"].includes(d.brain)) patch.brain = d.brain;
+    if (typeof d.voice === "string" && /^eleven:[A-Za-z0-9]{10,40}$/.test(d.voice)) patch.voice = d.voice;
+    let added = 0;
+    for (const c of Array.isArray(d.contacts) ? d.contacts.slice(0, 200) : []) {
+      const name = String(c?.name ?? "").trim().slice(0, 40), phone = String(c?.phone ?? "").trim().slice(0, 24);
+      if (!name || phone.replace(/\D/g, "").length < 3 || contacts.some((x) => norm(x.name) === norm(name))) continue;
+      contacts.push({ id: Date.now().toString(36) + Math.random().toString(36).slice(2, 7), name, phone }); added++;
+    }
+    contacts.sort((a, b) => a.name.localeCompare(b.name));
+    saveContacts();
+    const sitesAdded = [...S.sitesAdded];
+    for (const x of Array.isArray(d.sites) ? d.sites.slice(0, 60) : []) {
+      const url = cleanUrl(String(x?.url ?? "")), name = String(x?.name ?? "").trim().slice(0, 40);
+      if (url && name && !sitesNow().some((y) => norm(y.name) === norm(name)) && !sitesAdded.some((y) => norm(y.name) === norm(name))) sitesAdded.push({ name, url });
+    }
+    patch.sitesAdded = sitesAdded.slice(-60);
+    saveSettings(patch);
+    return `Done, ${S.name || "sir"}. I've copied ${keys ? `${keys} key${keys === 1 ? "" : "s"}` : "no keys (add one on the PC in Connections first)"}${added ? `, ${added} contact${added === 1 ? "" : "s"}` : ""} and your settings from the PC. They're saved on this phone now.`;
+  } catch {
+    return "That setup link didn't work. On the PC, press Send to my phone again and open the new link.";
+  }
+}
+const fromPc = takeFromPc();
+addEventListener("hashchange", () => { const r = takeFromPc(); if (r) { applySettings(); updateLive(); go("home"); showCard("", r, { topic: brainOrder().length ? "answer" : "nokey" }); } });
 applySettings();
 updateLive();
 setMode("standby");
-if (!brainOrder().length) showCard("", `Welcome, ${S.name || "sir"}. I'm Jarvis. To answer questions I need a free AI key: it takes a minute, and it's saved only on this phone. The weather, timers, jokes, calls and apps already work.`, { topic: "nokey" });
+if (fromPc) showCard("", fromPc, { topic: brainOrder().length ? "answer" : "nokey" });
+else if (!brainOrder().length) showCard("", `Welcome, ${S.name || "sir"}. I'm Jarvis. To answer questions I need a free AI key: it takes a minute, and it's saved only on this phone. The weather, timers, jokes, calls and apps already work.`, { topic: "nokey" });
 caption(`At your service, ${S.name || "sir"}.`);
 }
 </script>

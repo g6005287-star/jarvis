@@ -1,0 +1,1133 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Jarvis</title>
+<meta name="description" content="J.A.R.V.I.S., a personal voice assistant for your phone.">
+<meta name="theme-color" content="#03060d">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Jarvis">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&family=JetBrains+Mono:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+:root {
+  color-scheme: dark;
+  --bg: #03060d; --panel: rgba(8, 22, 38, 0.78); --line: rgba(63, 208, 232, 0.16); --line2: rgba(63, 208, 232, 0.4);
+  --cyan: #3fd0e8; --cyan2: #8fe9f7; --text: #d8f3f8; --dim: #7f9aa3; --warn: #ffb84d;
+  --font: "Inter", system-ui, sans-serif; --mono: "JetBrains Mono", ui-monospace, monospace;
+  --top: env(safe-area-inset-top, 0px); --bottom: env(safe-area-inset-bottom, 0px);
+}
+* { box-sizing: border-box; min-width: 0; -webkit-tap-highlight-color: transparent; }
+html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text); font: 16px/1.5 var(--font); overflow: hidden; }
+body { background: radial-gradient(ellipse at 50% 32%, #0b1d3f 0%, #050b18 48%, var(--bg) 85%); }
+body::before { content: ""; position: fixed; inset: 0; pointer-events: none; opacity: 0.35;
+  background-image: linear-gradient(var(--line) 1px, transparent 1px), linear-gradient(90deg, var(--line) 1px, transparent 1px); background-size: 44px 44px;
+  mask-image: radial-gradient(ellipse at 50% 35%, #000 10%, transparent 70%); -webkit-mask-image: radial-gradient(ellipse at 50% 35%, #000 10%, transparent 70%); }
+button, input, select { font: inherit; color: inherit; }
+button { cursor: pointer; }
+:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
+.mono { font-family: var(--mono); }
+.dim { color: var(--dim); }
+[hidden] { display: none !important; }
+
+.app { position: fixed; inset: 0; display: grid; grid-template-rows: auto 1fr auto auto; padding-top: var(--top); }
+header { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 12px 18px; border-bottom: 1px solid var(--line); }
+.brand { font-size: 15px; letter-spacing: 0.32em; white-space: nowrap; }
+.live { display: inline-flex; align-items: center; gap: 8px; padding: 6px 12px; border: 1px solid var(--line2); border-radius: 4px; font: 500 11px var(--mono); letter-spacing: 0.22em; color: var(--cyan2); background: rgba(10, 30, 60, 0.6); }
+.live i { width: 7px; height: 7px; border-radius: 50%; background: var(--cyan); box-shadow: 0 0 8px var(--cyan); }
+.live.off i { background: var(--warn); box-shadow: 0 0 8px var(--warn); }
+
+main { overflow-y: auto; overscroll-behavior: contain; padding: 10px 18px 18px; }
+.clock { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+.clock b { font: 200 44px/1 var(--mono); color: #9fb6bd; letter-spacing: 0.02em; }
+.clock span { font: 400 11px var(--mono); letter-spacing: 0.16em; color: var(--dim); text-transform: uppercase; text-align: right; }
+.core-wrap { position: relative; width: min(78vw, 340px, 42vh); aspect-ratio: 1; margin: 4px auto 0; }
+main.compact .core-wrap { width: min(46vw, 210px, 26vh); }
+main.compact .clock b { font-size: 30px; }
+main.compact .caption:empty { display: none; }
+.core-wrap { transition: width 0.35s ease; }
+#orb { position: absolute; inset: 0; width: 100%; height: 100%; }
+#core { position: absolute; inset: 22%; border-radius: 50%; border: 0; background: transparent; font: 600 clamp(18px, 6vw, 26px) var(--font); letter-spacing: 0.18em; color: #eafcff; text-shadow: 0 0 18px rgba(63, 208, 232, 0.9); }
+.caption { min-height: 3em; margin: 6px auto 0; max-width: 34em; text-align: center; font-size: 17px; letter-spacing: 0.02em; }
+.caption.warn { color: var(--warn); }
+.state-row { display: flex; flex-direction: column; align-items: center; gap: 6px; margin-top: 8px; }
+.state { padding: 8px 26px; border: 1px solid var(--line2); border-radius: 3px; font: 500 13px var(--mono); letter-spacing: 0.4em; background: rgba(6, 18, 32, 0.8); }
+.state.on { color: #041018; background: var(--cyan); box-shadow: 0 0 24px rgba(63, 208, 232, 0.6); }
+.hint { font: 400 10.5px var(--mono); letter-spacing: 0.2em; color: var(--dim); text-align: center; text-transform: uppercase; }
+
+.card { margin: 16px auto 0; max-width: 560px; padding: 14px 16px; border: 1px solid var(--line2); border-radius: 6px; background: var(--panel); animation: pop 0.35s ease-out; }
+@keyframes pop { from { opacity: 0; transform: translateY(10px) scale(0.98); } to { opacity: 1; transform: none; } }
+.card h3 { margin: 0 0 8px; font: 500 12px var(--mono); letter-spacing: 0.3em; color: var(--cyan2); }
+.card p { margin: 0 0 10px; }
+.big { font: 300 56px/1.05 var(--mono); color: #eafcff; text-shadow: 0 0 20px rgba(63, 208, 232, 0.5); margin: 2px 0 8px; }
+.quote { margin: 0 0 10px; padding-left: 12px; border-left: 2px solid var(--cyan); font-style: italic; }
+.chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 6px; }
+.chip { display: inline-flex; align-items: center; min-height: 40px; padding: 8px 14px; border: 1px solid var(--line2); border-radius: 20px; background: rgba(63, 208, 232, 0.08); color: var(--text); text-decoration: none; font-size: 14.5px; }
+.chip.main { background: var(--cyan); color: #041018; border-color: var(--cyan); font-weight: 600; }
+.by { margin-top: 10px; padding-top: 8px; border-top: 1px solid var(--line); font: 400 11px var(--mono); color: var(--dim); }
+.sources { margin-top: 8px; font-size: 13px; }
+.sources a { color: var(--cyan2); display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.timer-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+
+.log { margin: 18px auto 0; max-width: 560px; display: grid; gap: 8px; }
+.log .u { color: var(--dim); font-size: 14px; }
+.log .u::before { content: "› "; }
+.log .j { padding-left: 10px; border-left: 2px solid var(--cyan); font-size: 14.5px; }
+
+form.ask { display: flex; gap: 8px; padding: 10px 14px; border-top: 1px solid var(--line); background: rgba(3, 8, 16, 0.92); }
+form.ask input { flex: 1; height: 48px; padding: 0 14px; border-radius: 10px; border: 1px solid var(--line2); background: rgba(6, 18, 32, 0.9); font-size: 16px; }
+form.ask input::placeholder { color: #5f7c86; }
+.round { width: 48px; height: 48px; flex: none; border-radius: 50%; border: 1px solid var(--line2); background: rgba(63, 208, 232, 0.1); font-size: 20px; display: grid; place-items: center; }
+.round.hot { background: var(--cyan); color: #041018; box-shadow: 0 0 20px rgba(63, 208, 232, 0.7); animation: breathe 1.2s ease-in-out infinite; }
+@keyframes breathe { 50% { transform: scale(1.08); } }
+
+nav.dock { display: grid; grid-template-columns: repeat(5, 1fr); padding: 6px 4px calc(6px + var(--bottom)); border-top: 1px solid var(--line); background: rgba(3, 8, 16, 0.96); }
+nav.dock button { min-height: 54px; border: 0; background: none; color: var(--dim); display: grid; place-items: center; gap: 2px; font: 500 10.5px var(--mono); letter-spacing: 0.14em; }
+nav.dock button b { font-size: 21px; font-weight: 400; line-height: 1; }
+nav.dock button[aria-current="true"] { color: var(--cyan); }
+
+.sheet { position: fixed; inset: 0 0 calc(67px + var(--bottom)) 0; z-index: 10; display: grid; grid-template-rows: auto auto 1fr; padding-top: var(--top); background: #050c17; animation: up 0.25s ease-out; }
+@keyframes up { from { transform: translateY(24px); opacity: 0; } }
+.sheet-head { display: flex; align-items: center; justify-content: space-between; padding: 14px 18px; border-bottom: 1px solid var(--line); }
+.sheet-head h2 { margin: 0; font: 500 18px var(--font); letter-spacing: 0.3em; }
+.x { width: 44px; height: 44px; border-radius: 8px; border: 1px solid var(--line2); background: none; font-size: 18px; }
+.sheet-tools { padding: 12px 18px 0; }
+.sheet-body { overflow-y: auto; padding: 12px 18px 24px; }
+.sheet p.note { margin: 0 0 12px; font-size: 14px; color: var(--dim); }
+input.field, select.field { width: 100%; height: 48px; padding: 0 14px; border-radius: 10px; border: 1px solid var(--line2); background: rgba(6, 18, 32, 0.9); font-size: 16px; }
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 10px; }
+.tile { position: relative; display: grid; justify-items: center; gap: 8px; padding: 14px 6px 12px; border: 1px solid var(--line); border-radius: 10px; background: rgba(8, 22, 38, 0.6); color: var(--text); text-decoration: none; font-size: 13.5px; text-align: center; }
+.tile i { width: 48px; height: 48px; border-radius: 50%; border: 1px solid var(--line2); display: grid; place-items: center; font: 600 16px var(--font); font-style: normal; color: var(--cyan); box-shadow: inset 0 0 14px rgba(63, 208, 232, 0.15); }
+.tile .del { position: absolute; top: 4px; right: 4px; width: 30px; height: 30px; border-radius: 50%; border: 1px solid var(--warn); background: #1a1206; color: var(--warn); font-size: 14px; }
+h4 { margin: 18px 0 10px; font: 500 11px var(--mono); letter-spacing: 0.26em; color: var(--dim); }
+.row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.btn { min-height: 46px; padding: 0 16px; border-radius: 10px; border: 1px solid var(--line2); background: rgba(63, 208, 232, 0.08); font-size: 14.5px; }
+.btn.main { background: var(--cyan); color: #041018; border-color: var(--cyan); font-weight: 600; }
+.btns { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.contact { display: grid; gap: 8px; padding: 12px 0; border-bottom: 1px solid var(--line); }
+.contact header { padding: 0; border: 0; }
+.contact header b { font-weight: 500; }
+.contact header span { font: 400 13px var(--mono); color: var(--dim); }
+.msg { margin-top: 10px; font-size: 14px; color: var(--cyan2); min-height: 1.4em; }
+.msg.warn { color: var(--warn); }
+label.set { display: grid; gap: 6px; margin-bottom: 14px; font-size: 14px; color: var(--dim); }
+label.tog { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 48px; border-bottom: 1px solid var(--line); font-size: 15px; }
+label.tog input { width: 22px; height: 22px; accent-color: var(--cyan); }
+.about { margin-top: 18px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 8px; font-size: 13.5px; color: var(--dim); }
+@media (min-width: 760px) { main { padding-inline: 32px; } .clock b { font-size: 56px; } }
+@media (prefers-reduced-motion: reduce) { *, *::before { animation: none !important; } }
+
+.btn.wide { width: 100%; margin-bottom: 10px; }
+label.set a, .note a { color: var(--cyan2); }
+.live { cursor: pointer; }
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <div class="brand">J.A.R.V.I.S</div>
+    <button id="live" class="live off" type="button" title="Choose the brain"><i></i><span id="live-text">STARTING</span></button>
+  </header>
+
+  <main id="home">
+    <div class="clock"><b id="time">--:--</b><span id="date"></span></div>
+    <div class="core-wrap">
+      <canvas id="orb" aria-hidden="true"></canvas>
+      <button id="core" type="button" aria-label="Talk to Jarvis">J.A.R.V.I.S.</button>
+    </div>
+    <div id="caption" class="caption">At your service, sir.</div>
+    <div class="state-row">
+      <div id="state" class="state">◆ STANDBY</div>
+      <div id="hint" class="hint">Tap the core or the mic to talk</div>
+    </div>
+    <section id="card" class="card" hidden></section>
+    <div id="log" class="log" aria-live="polite"></div>
+  </main>
+
+  <form id="ask" class="ask" autocomplete="off">
+    <button id="mic" class="round" type="button" aria-label="Speak" hidden>🎙</button>
+    <input id="ask-input" enterkeyhint="send" placeholder="Ask Jarvis anything…" aria-label="Ask Jarvis">
+    <button class="round" type="submit" aria-label="Send">➤</button>
+  </form>
+
+  <nav class="dock" aria-label="Pages">
+    <button type="button" data-go="home" aria-current="true"><b>◉</b>JARVIS</button>
+    <button type="button" data-go="apps"><b>▦</b>APPS</button>
+    <button type="button" data-go="sites"><b>◎</b>SITES</button>
+    <button type="button" data-go="calls"><b>✆</b>CALLS</button>
+    <button type="button" data-go="settings"><b>⚙</b>SETTINGS</button>
+  </nav>
+</div>
+
+<section id="apps" class="sheet" hidden>
+  <div class="sheet-head"><h2>APPS</h2><button class="x" type="button" data-go="home" aria-label="Close">✕</button></div>
+  <div class="sheet-tools"><input id="apps-q" class="field" type="search" placeholder="Search apps…"></div>
+  <div class="sheet-body"><p class="note">Tap to open. If the app is on your phone it opens in the app, otherwise in the browser. Or say “open YouTube”.</p><div id="apps-grid" class="grid"></div></div>
+</section>
+
+<section id="sites" class="sheet" hidden>
+  <div class="sheet-head"><h2>SITES</h2><button class="x" type="button" data-go="home" aria-label="Close">✕</button></div>
+  <div class="sheet-tools"><input id="sites-q" class="field" type="search" placeholder="Search sites…"></div>
+  <div class="sheet-body">
+    <div id="sites-grid" class="grid"></div>
+    <h4>ADD A SITE</h4>
+    <form id="site-form" class="row2"><input id="site-name" class="field" placeholder="Name, e.g. Ozon"><input id="site-url" class="field" placeholder="Address, e.g. ozon.ru" inputmode="url"></form>
+    <div class="btns"><button id="site-add" class="btn main" type="button">Add</button><button id="site-edit" class="btn" type="button">Remove sites…</button><button id="site-reset" class="btn" type="button">Reset to the usual sites</button></div>
+    <div id="site-msg" class="msg"></div>
+  </div>
+</section>
+
+<section id="calls" class="sheet" hidden>
+  <div class="sheet-head"><h2>CALLS</h2><button class="x" type="button" data-go="home" aria-label="Close">✕</button></div>
+  <div class="sheet-tools"><p class="note">Save people here, then say “call Mum” or “text Sam I'm running late”. WhatsApp calls and messages are free.</p></div>
+  <div class="sheet-body">
+    <div id="contacts"></div>
+    <h4>ADD SOMEONE</h4>
+    <form id="contact-form" class="row2"><input id="c-name" class="field" placeholder="Name, e.g. Mum"><input id="c-phone" class="field" placeholder="+7 900 123 45 67" inputmode="tel"></form>
+    <div class="btns"><button id="c-add" class="btn main" type="button">Save</button></div>
+    <div id="c-msg" class="msg"></div>
+  </div>
+</section>
+
+<section id="settings" class="sheet" hidden>
+  <div class="sheet-head"><h2>SETTINGS</h2><button class="x" type="button" data-go="home" aria-label="Close">✕</button></div>
+  <div></div>
+  <div class="sheet-body">
+    <button id="install" class="btn main wide" type="button" hidden>⬇ Install Jarvis on this phone</button>
+    <h4 id="brain-h">BRAIN</h4>
+    <p class="note">Jarvis thinks with a free AI. Paste at least one free key (no card needed). Keys are saved only on this phone.</p>
+    <label class="set">Which brain answers<select id="s-brain" class="field">
+      <option value="fastest">⚡ Fastest (uses every key you add)</option><option value="groq">Groq</option><option value="gemini">Gemini</option><option value="cerebras">Cerebras</option>
+    </select></label>
+    <label class="set"><span>Groq key · <a href="https://console.groq.com/keys" target="_blank" rel="noopener">get one free</a> (fastest)</span><input id="k-groq" class="field" type="password" autocomplete="off" spellcheck="false" placeholder="gsk_…"></label>
+    <label class="set"><span>Gemini key · <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">get one free</a> (also looks up news)</span><input id="k-gemini" class="field" type="password" autocomplete="off" spellcheck="false" placeholder="AIza…"></label>
+    <label class="set"><span>Cerebras key · <a href="https://cloud.cerebras.ai" target="_blank" rel="noopener">get one free</a> (very fast)</span><input id="k-cerebras" class="field" type="password" autocomplete="off" spellcheck="false" placeholder="csk-…"></label>
+    <div class="btns" style="margin:-4px 0 4px"><button id="s-test" class="btn main" type="button">Save &amp; test</button></div>
+    <div id="test-msg" class="msg"></div>
+
+    <h4>YOU</h4>
+    <label class="set">What should Jarvis call you?<input id="s-name" class="field" placeholder="sir"></label>
+    <label class="set">Your city, for the weather (empty = use the phone's location)<input id="s-city" class="field" placeholder="e.g. Moscow"></label>
+    <label class="set">I speak<select id="s-lang" class="field"><option value="en-GB">English</option><option value="ru-RU">Русский</option></select></label>
+
+    <h4>VOICE</h4>
+    <label class="set">Jarvis's voice<select id="s-voice" class="field"></select></label>
+    <label class="set"><span>ElevenLabs key, for the Daniel voice (optional) · <a href="https://elevenlabs.io/app/settings/api-keys" target="_blank" rel="noopener">get one</a></span><input id="k-eleven" class="field" type="password" autocomplete="off" spellcheck="false" placeholder="sk_…"></label>
+    <div class="btns" style="margin:-4px 0 14px"><button id="s-preview" class="btn" type="button">▶ Hear this voice</button></div>
+    <label class="tog">Speak replies out loud<input id="s-speak" type="checkbox" checked></label>
+    <label class="tog">Listen for a follow-up after answering<input id="s-follow" type="checkbox" checked></label>
+    <label class="tog">Send as soon as I stop talking<input id="s-auto" type="checkbox" checked></label>
+    <div class="btns"><button id="s-clear" class="btn" type="button">New conversation</button><button id="s-forget" class="btn" type="button">Remove my keys from this phone</button></div>
+    <div id="s-msg" class="msg"></div>
+    <div class="about">
+      <b style="color:var(--text)">How this works</b><br>
+      Jarvis on your phone works on its own: no computer, no QR code. It talks straight to the free AI you picked, with your key. Your keys, contacts, sites and settings stay on this phone.<br><br>
+      Jarvis on your PC is still where apps on the computer are opened.<br><br>
+      <span id="caps"></span>
+    </div>
+  </div>
+</section>
+
+<script>
+{
+const $ = (id) => document.getElementById(id);
+const el = (tag, props = {}, ...kids) => {
+  const e = Object.assign(document.createElement(tag), props);
+  for (const k of kids) if (k != null && k !== "") e.append(k);
+  return e;
+};
+const pad = (n) => String(n).padStart(2, "0");
+const pick = (a) => a[Math.floor(Math.random() * a.length)];
+const LS = {
+  get(k, d) { try { return JSON.parse(localStorage.getItem("jarvis." + k)) ?? d; } catch { return d; } },
+  set(k, v) { try { localStorage.setItem("jarvis." + k, JSON.stringify(v)); } catch {} },
+};
+const cap = (s) => String(s).replace(/^./, (c) => c.toUpperCase());
+
+// ---------------- Settings and saved things (all on this phone) ----------------
+const DEFAULTS = { name: "sir", city: "", voice: "auto", lang: "en-GB", speak: true, follow: true, auto: true, brain: "fastest", sitesAdded: [], sitesHidden: [] };
+const S = { ...DEFAULTS, ...LS.get("settings", {}) };
+const KEYS = { groq: "", gemini: "", cerebras: "", eleven: "", ...LS.get("keys", {}) };
+let contacts = LS.get("contacts", []);
+const saveSettings = (patch) => { Object.assign(S, patch); LS.set("settings", S); };
+const saveKeys = () => LS.set("keys", KEYS);
+const saveContacts = () => LS.set("contacts", contacts);
+
+// ---------------- Lists ----------------
+const APPS = [
+  ["WhatsApp", "https://wa.me/"], ["Telegram", "https://t.me/"], ["YouTube", "https://m.youtube.com/"], ["Instagram", "https://www.instagram.com/"],
+  ["TikTok", "https://www.tiktok.com/"], ["Spotify", "https://open.spotify.com/"], ["Google Maps", "https://maps.google.com/"], ["Gmail", "https://mail.google.com/"],
+  ["VK", "https://vk.com/"], ["Roblox", "https://www.roblox.com/"], ["Netflix", "https://www.netflix.com/"], ["Twitch", "https://m.twitch.tv/"],
+  ["Discord", "https://discord.com/app"], ["Snapchat", "https://www.snapchat.com/"], ["Pinterest", "https://www.pinterest.com/"], ["X", "https://x.com/"],
+  ["Yandex Maps", "https://yandex.ru/maps/"], ["Yandex Music", "https://music.yandex.ru/"], ["Google Drive", "https://drive.google.com/"], ["Google Photos", "https://photos.google.com/"],
+].map(([name, url]) => ({ name, url }));
+const SITES = [
+  ["Google", "https://www.google.com/"], ["YouTube", "https://www.youtube.com/"], ["Ozon", "https://www.ozon.ru/"], ["Wildberries", "https://www.wildberries.ru/"],
+  ["Yandex", "https://ya.ru/"], ["VK", "https://vk.com/"], ["Avito", "https://www.avito.ru/"], ["Gmail", "https://mail.google.com/"],
+  ["ChatGPT", "https://chatgpt.com/"], ["Gemini", "https://gemini.google.com/"], ["Wikipedia", "https://www.wikipedia.org/"], ["Google Translate", "https://translate.google.com/"],
+  ["Google News", "https://news.google.com/"], ["Amazon", "https://www.amazon.com/"], ["AliExpress", "https://www.aliexpress.com/"], ["Kinopoisk", "https://www.kinopoisk.ru/"],
+].map(([name, url]) => ({ name, url }));
+const sitesNow = () => [...SITES.filter((s) => !S.sitesHidden.includes(s.name)), ...S.sitesAdded];
+const norm = (s) => s.toLowerCase().replace(/[^a-zа-яё0-9]/gi, "");
+const findIn = (list, q) => { const n = norm(q); return n ? list.find((x) => norm(x.name) === n) ?? list.find((x) => norm(x.name).startsWith(n) && n.length > 2) : null; };
+const monogram = (name) => {
+  const w = name.split(/\s+/).map((x) => x.replace(/[^\p{L}\p{N}]/gu, "")).filter(Boolean);
+  if (w.length > 1) return (w[0][0] + w[1][0]).toUpperCase();
+  return /^[\p{Lu}\p{N}]{2,3}$/u.test(w[0] ?? "") ? w[0] : (w[0]?.[0] ?? "◎").toUpperCase();
+};
+const link = (href, props = {}) => el("a", { href, target: "_blank", rel: "noopener", ...props });
+function cleanUrl(raw) {
+  let s = raw.trim();
+  if (!s) return null;
+  if (!/^https?:\/\//i.test(s)) s = "https://" + s;
+  try { const u = new URL(s); return /^https?:$/.test(u.protocol) && u.hostname.includes(".") ? u.href : null; } catch { return null; }
+}
+
+// ---------------- Clock ----------------
+function tick() {
+  const d = new Date();
+  $("time").textContent = `${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  $("date").textContent = d.toLocaleDateString(S.lang === "ru-RU" ? "ru-RU" : "en-GB", { weekday: "long", day: "numeric", month: "long" });
+}
+setInterval(tick, 10_000);
+tick();
+
+// ---------------- The core ----------------
+let mode = "standby";
+const orb = $("orb"), ctx = orb.getContext("2d");
+const N = 1100, pts = [];
+for (let i = 0; i < N; i++) {
+  const y = 1 - (i / (N - 1)) * 2, r = Math.sqrt(1 - y * y), a = i * 2.399963;
+  pts.push([Math.cos(a) * r, y, Math.sin(a) * r, Math.random()]);
+}
+let rot = 0, energy = 0, W = 0, H = 0;
+const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+function size() {
+  const dpr = Math.min(devicePixelRatio || 1, 2);
+  W = orb.clientWidth; H = orb.clientHeight;
+  orb.width = W * dpr; orb.height = H * dpr;
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+}
+const ro = new ResizeObserver(size);
+ro.observe(orb);
+function draw(t) {
+  requestAnimationFrame(draw);
+  if (document.hidden || !W) return;
+  const target = { standby: 0.15, listening: 0.9, thinking: 0.55, speaking: 0.7 }[mode];
+  energy += (target - energy) * 0.06;
+  rot += still ? 0.0006 : 0.003 + energy * (mode === "thinking" ? 0.02 : 0.006);
+  const cx = W / 2, cy = H / 2, R = W * 0.3 * (1 + energy * 0.06 + (mode === "speaking" ? Math.sin(t / 90) * 0.025 : 0));
+  ctx.clearRect(0, 0, W, H);
+  const g = ctx.createRadialGradient(cx, cy, R * 0.2, cx, cy, R * 1.6);
+  g.addColorStop(0, `rgba(63,208,232,${0.16 + energy * 0.14})`); g.addColorStop(1, "rgba(63,208,232,0)");
+  ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+  const cr = Math.cos(rot), sr = Math.sin(rot), tt = t / 1000;
+  for (const [x0, y0, z0, s] of pts) {
+    const wob = 1 + 0.08 * Math.sin(x0 * 3 + tt * 1.3 + s) * Math.cos(y0 * 4 + tt) + energy * 0.06 * Math.sin(tt * 6 + s * 9);
+    const x = (x0 * cr - z0 * sr) * wob, z = (x0 * sr + z0 * cr) * wob, y = y0 * wob;
+    const depth = (z + 1.2) / 2.2;
+    ctx.fillStyle = `rgba(${120 + depth * 100 | 0},${220 + depth * 35 | 0},255,${0.15 + depth * 0.75})`;
+    const sz = 0.6 + depth * 1.4;
+    ctx.fillRect(cx + x * R - sz / 2, cy + y * R - sz / 2, sz, sz);
+  }
+  ctx.lineWidth = 2; ctx.strokeStyle = `rgba(63,208,232,${0.5 + energy * 0.4})`;
+  for (const [rad, len, sp] of [[1.32, 1.4, 1], [1.45, 0.8, -0.6]]) {
+    const a0 = tt * sp * (0.4 + energy) + (sp > 0 ? 0 : 2);
+    ctx.beginPath(); ctx.arc(cx, cy, R * rad, a0, a0 + len); ctx.stroke();
+    ctx.beginPath(); ctx.arc(cx, cy, R * rad, a0 + Math.PI, a0 + Math.PI + len * 0.6); ctx.stroke();
+  }
+  ctx.lineWidth = 1; ctx.strokeStyle = "rgba(63,208,232,0.18)";
+  ctx.beginPath(); ctx.arc(cx, cy, R * 1.62, 0, Math.PI * 2); ctx.stroke();
+}
+requestAnimationFrame(draw);
+
+const Rec = window.SpeechRecognition || window.webkitSpeechRecognition;
+const mic = !!Rec;
+function setMode(m, hint) {
+  mode = m;
+  $("state").textContent = { standby: "◆ STANDBY", listening: "◆ LISTENING", thinking: "◆ THINKING", speaking: "◆ SPEAKING" }[m];
+  $("state").classList.toggle("on", m !== "standby");
+  $("hint").textContent = hint ?? { standby: mic ? "Tap the core or the mic to talk" : "Type below to talk", listening: "Speak now · tap again to stop", thinking: "Tap the core to cancel", speaking: "Tap the core to stop" }[m];
+  $("mic").classList.toggle("hot", m === "listening");
+}
+function caption(text, warn = false) {
+  $("caption").textContent = text;
+  $("caption").classList.toggle("warn", warn);
+}
+
+// ---------------- The brains: free AIs, called straight from this phone ----------------
+const PROVIDERS = {
+  groq: { name: "Groq", url: "https://api.groq.com/openai/v1", models: ["llama-3.3-70b-versatile", "openai/gpt-oss-120b", "moonshotai/kimi-k2-instruct-0905", "openai/gpt-oss-20b", "llama-3.1-8b-instant"] },
+  cerebras: { name: "Cerebras", url: "https://api.cerebras.ai/v1", models: ["gpt-oss-120b", "llama-3.3-70b", "qwen-3-235b-a22b-instruct-2507", "llama3.1-8b"] },
+  gemini: { name: "Gemini", url: "https://generativelanguage.googleapis.com/v1beta/openai", native: "https://generativelanguage.googleapis.com/v1beta", models: [] },
+};
+const TEST_URLS = LS.get("testUrls", null); // only used by the automatic tests
+if (TEST_URLS) for (const [id, u] of Object.entries(TEST_URLS)) Object.assign(PROVIDERS[id] ?? {}, u);
+const ready = (id) => Boolean(KEYS[id]?.trim());
+const speed = LS.get("speed", {}); // average answer time per brain, in ms
+const resting = LS.get("resting", {}); // "brain|model" -> time it can be used again
+const efforts = LS.get("efforts", {}); // model -> "minimal" | "low" | "none"
+const restKey = (id, m) => `${id}|${m}`;
+const isResting = (id, m) => (resting[restKey(id, m)] ?? 0) > Date.now();
+const rest = (id, m, ms) => { resting[restKey(id, m)] = Date.now() + ms; LS.set("resting", resting); };
+const nextPacificMidnight = () => {
+  const now = new Date();
+  const pt = new Date(now.toLocaleString("en-US", { timeZone: "America/Los_Angeles" }));
+  const next = new Date(pt); next.setHours(24, 0, 30, 0);
+  return now.getTime() + (next - pt);
+};
+
+class BrainError extends Error {}
+async function geminiModels() {
+  const p = PROVIDERS.gemini;
+  const cached = LS.get("geminiModels", null);
+  if (cached && cached.at > Date.now() - 86400_000 && cached.key === KEYS.gemini.slice(-6)) return cached.list;
+  let list = [];
+  try {
+    const r = await fetch(`${p.url}/models`, { headers: { Authorization: `Bearer ${KEYS.gemini}` }, signal: AbortSignal.timeout(10_000) });
+    if (r.status === 400 || r.status === 401 || r.status === 403) throw new BrainError("Gemini didn't accept the key. Copy it again from aistudio.google.com/apikey.");
+    const j = await r.json();
+    list = (j.data ?? []).map((m) => String(m.id).replace(/^models\//, ""))
+      .filter((id) => /^gemini-[\d.]+-flash/.test(id) && !/image|tts|audio|live|embed|thinking|exp|preview-\d{2}-\d{2}|computer|robotics/.test(id));
+    const ver = (id) => parseFloat(id.match(/gemini-([\d.]+)/)?.[1] ?? "0");
+    list.sort((a, b) => (/lite/.test(a) - /lite/.test(b)) || (/preview/.test(a) - /preview/.test(b)) || ver(b) - ver(a));
+  } catch (e) {
+    if (e instanceof BrainError) throw e;
+  }
+  if (!list.length) list = ["gemini-flash-latest", "gemini-flash-lite-latest", "gemini-2.5-flash", "gemini-2.5-flash-lite"];
+  LS.set("geminiModels", { at: Date.now(), key: KEYS.gemini.slice(-6), list });
+  return list;
+}
+
+// One request to one model. Throws BrainError with a message to show, or {rest: ms} to try another model.
+async function chat(id, model, messages, signal) {
+  const p = PROVIDERS[id];
+  const tryEffort = id === "gemini" ? (efforts[model] ?? "minimal") : /gpt-oss/.test(model) ? "low" : "none";
+  let res;
+  try {
+    res = await fetch(`${p.url}/chat/completions`, {
+      method: "POST", signal,
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${KEYS[id].trim()}` },
+      body: JSON.stringify({ model, messages, max_tokens: 400, temperature: 0.6, ...(tryEffort !== "none" && { reasoning_effort: tryEffort }) }),
+    });
+  } catch (e) {
+    if (signal.aborted) throw e;
+    throw new BrainError(`I can't reach ${p.name}. Check the internet connection${id === "gemini" ? "" : `, or ${p.name} may not work in your country: add a Gemini key too`}.`);
+  }
+  const j = await res.json().catch(() => ({}));
+  const msg = String(j?.error?.message ?? (Array.isArray(j) ? j[0]?.error?.message : "") ?? "");
+  if (res.ok) {
+    const text = j.choices?.[0]?.message?.content ?? "";
+    return String(text).replace(/<think>[\s\S]*?<\/think>/g, "").trim();
+  }
+  if (res.status === 400 && tryEffort !== "none" && /reason|thinking|effort|budget/i.test(msg)) {
+    efforts[model] = tryEffort === "minimal" ? "low" : "none";
+    LS.set("efforts", efforts);
+    return chat(id, model, messages, signal);
+  }
+  if (res.status === 401 || res.status === 403 || (res.status === 400 && /api key|API_KEY/i.test(msg)))
+    throw new BrainError(/location|region|country|not supported/i.test(msg) ? `${p.name} isn't available in your country. Add a Gemini or Cerebras key in Settings.` : `${p.name} didn't accept your key. Paste it again in Settings.`);
+  if (res.status === 429) throw { rest: /day|daily|PerDay/i.test(msg) ? nextPacificMidnight() - Date.now() : 60_000, limit: true };
+  if (res.status === 404 || (res.status === 400 && /model/i.test(msg))) throw { rest: 7 * 86400_000 };
+  if (res.status >= 500) throw { rest: 60_000 };
+  throw new BrainError(`${p.name} said: ${msg.slice(0, 140) || "error " + res.status}`);
+}
+
+let lastBrain = null;
+// Asks one brain, trying its models in turn. Gives up after `timeout` ms.
+async function askBrain(id, messages, outer, timeout) {
+  const models = id === "gemini" ? await geminiModels() : PROVIDERS[id].models;
+  const usable = models.filter((m) => !isResting(id, m));
+  if (!usable.length) throw new BrainError(`${PROVIDERS[id].name} has used up its free limit for now.`);
+  const ctl = new AbortController();
+  const stop = () => ctl.abort();
+  outer.addEventListener("abort", stop);
+  const timer = setTimeout(stop, timeout);
+  const t0 = performance.now();
+  try {
+    let hitLimit = false;
+    for (const m of usable) {
+      try {
+        const text = await chat(id, m, messages, ctl.signal);
+        const ms = performance.now() - t0;
+        speed[id] = speed[id] ? speed[id] * 0.6 + ms * 0.4 : ms;
+        LS.set("speed", speed);
+        lastBrain = { id, model: m };
+        return text;
+      } catch (e) {
+        if (e?.rest) { rest(id, m, e.rest); hitLimit ||= e.limit; continue; }
+        throw e;
+      }
+    }
+    throw new BrainError(hitLimit ? `${PROVIDERS[id].name} has used up its free limit for today.` : `${PROVIDERS[id].name} isn't answering right now.`);
+  } catch (e) {
+    if (ctl.signal.aborted && !outer.aborted) {
+      speed[id] = Math.max(speed[id] ?? 0, timeout);
+      LS.set("speed", speed);
+      throw new BrainError(`${PROVIDERS[id].name} is slow right now.`);
+    }
+    throw e;
+  } finally {
+    clearTimeout(timer);
+    outer.removeEventListener("abort", stop);
+  }
+}
+function brainOrder() {
+  const have = ["groq", "cerebras", "gemini"].filter(ready);
+  if (S.brain !== "fastest" && ready(S.brain)) return [S.brain, ...have.filter((x) => x !== S.brain)];
+  return have.sort((a, b) => (speed[a] ?? 900 + have.indexOf(a) * 300) - (speed[b] ?? 900 + have.indexOf(b) * 300));
+}
+async function think(messages, signal) {
+  const order = brainOrder();
+  if (!order.length) throw new BrainError("NO_KEY");
+  let last;
+  for (let i = 0; i < order.length; i++) {
+    try {
+      return await askBrain(order[i], messages, signal, i < order.length - 1 ? 9_000 : 30_000);
+    } catch (e) {
+      if (signal.aborted) throw e;
+      last = e;
+    }
+  }
+  throw last;
+}
+
+// News and other live facts: Gemini can search Google (free, within its limits).
+async function searchAnswer(system, question, signal) {
+  if (!ready("gemini")) return null;
+  const models = (await geminiModels()).filter((m) => !isResting("gemini", m) && !/lite/.test(m));
+  for (const m of models.slice(0, 2)) {
+    try {
+      const r = await fetch(`${PROVIDERS.gemini.native}/models/${m}:generateContent`, {
+        method: "POST", signal: AbortSignal.any ? AbortSignal.any([signal, AbortSignal.timeout(20_000)]) : signal,
+        headers: { "Content-Type": "application/json", "x-goog-api-key": KEYS.gemini.trim() },
+        body: JSON.stringify({ systemInstruction: { parts: [{ text: system }] }, contents: [{ role: "user", parts: [{ text: question }] }], tools: [{ google_search: {} }] }),
+      });
+      if (!r.ok) continue;
+      const j = await r.json();
+      const c = j.candidates?.[0];
+      const text = (c?.content?.parts ?? []).map((x) => x.text ?? "").join("").trim();
+      if (!text) continue;
+      const sources = (c.groundingMetadata?.groundingChunks ?? []).map((g) => ({ url: g.web?.uri, title: g.web?.title })).filter((s) => s.url);
+      lastBrain = { id: "gemini", model: m + " + Google" };
+      return { text, sources };
+    } catch (e) {
+      if (signal.aborted) throw e;
+    }
+  }
+  return null;
+}
+
+// ---------------- Weather: free, no key (Open-Meteo) ----------------
+const METEO = TEST_URLS?.meteo ?? { forecast: "https://api.open-meteo.com", geocode: "https://geocoding-api.open-meteo.com" };
+const SKY = { 0: "clear sky", 1: "mostly clear", 2: "partly cloudy", 3: "overcast", 45: "fog", 48: "freezing fog", 51: "light drizzle", 53: "drizzle", 55: "heavy drizzle", 56: "freezing drizzle", 57: "freezing drizzle", 61: "light rain", 63: "rain", 65: "heavy rain", 66: "freezing rain", 67: "freezing rain", 71: "light snow", 73: "snow", 75: "heavy snow", 77: "snow grains", 80: "light showers", 81: "showers", 82: "heavy showers", 85: "snow showers", 86: "heavy snow showers", 95: "thunderstorms", 96: "thunderstorms with hail", 99: "thunderstorms with hail" };
+const deg = (n) => `${Math.round(n)}°`;
+const getJson = async (u) => { const r = await fetch(u, { signal: AbortSignal.timeout(8000) }); if (!r.ok) throw new Error(r.status); return r.json(); };
+const here = () => new Promise((res) => {
+  if (!navigator.geolocation) return res(null);
+  navigator.geolocation.getCurrentPosition((p) => res({ lat: p.coords.latitude, lon: p.coords.longitude, name: "" }), () => res(null), { timeout: 8000, maximumAge: 3600_000 });
+});
+async function weather(place, day) {
+  let where = null;
+  try {
+    const wanted = place || S.city;
+    if (wanted) {
+      for (const language of ["en", "ru"]) {
+        const g = await getJson(`${METEO.geocode}/v1/search?count=1&language=${language}&name=${encodeURIComponent(wanted)}`);
+        const p = g.results?.[0];
+        if (p) { where = { lat: p.latitude, lon: p.longitude, name: p.name }; break; }
+      }
+      if (!where) return { text: `I couldn't find a place called ${cap(wanted)}.` };
+    } else {
+      where = await here();
+      if (!where) return { ask: true };
+    }
+    const w = await getJson(`${METEO.forecast}/v1/forecast?latitude=${where.lat}&longitude=${where.lon}&timezone=auto&forecast_days=3&current=temperature_2m,apparent_temperature,weather_code&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max`);
+    const c = w.current ?? {}, d = w.daily ?? {}, i = day === "tomorrow" ? 1 : 0;
+    const rain = d.precipitation_probability_max?.[i];
+    const chance = typeof rain === "number" && rain >= 20 ? `, ${rain}% chance of rain or snow` : "";
+    const range = `${deg(d.temperature_2m_min?.[i] ?? 0)} to ${deg(d.temperature_2m_max?.[i] ?? 0)}`;
+    const at = where.name ? ` in ${where.name}` : "";
+    return { text: day === "tomorrow" ? `Tomorrow${at}: ${SKY[d.weather_code?.[1]] ?? "mixed weather"}, ${range}${chance}.` : `It's ${deg(c.temperature_2m)} and ${SKY[c.weather_code] ?? "mixed weather"}${at}, feels like ${deg(c.apparent_temperature)}. Today ${range}${chance}.` };
+  } catch {
+    return { text: "I can't reach the weather service right now. Check the internet connection." };
+  }
+}
+
+// ---------------- Voice out ----------------
+const phoneVoices = () => ("speechSynthesis" in window ? speechSynthesis.getVoices() : []).filter((v) => /^(en|ru)/i.test(v.lang));
+function bestPhoneVoice(lang = S.lang) {
+  const vs = phoneVoices();
+  if (lang.startsWith("ru")) return vs.find((v) => /^ru/i.test(v.lang)) ?? null;
+  const gb = vs.filter((v) => /en[-_]GB/i.test(v.lang));
+  return gb.find((v) => /daniel|george|arthur|oliver|male|gbd|rjs|gbb/i.test(v.name)) ?? gb[0] ?? vs.find((v) => /^en/i.test(v.lang)) ?? null;
+}
+const ELEVEN = [["onwK4e9ZLuTAKqWW03F9", "Daniel (ElevenLabs): British, calm, most Jarvis-like"], ["JBFqnCBsd6RMkjVDRZzb", "George (ElevenLabs): British, warm"]];
+function fillVoices() {
+  const sel = $("s-voice");
+  const opts = [["auto", "Automatic (best British voice on this phone)"], ...(ready("eleven") ? ELEVEN.map(([id, n]) => [`eleven:${id}`, n]) : []), ...phoneVoices().map((v) => [`phone:${v.name}`, `${v.name} (${v.lang})`])];
+  sel.replaceChildren(...opts.map(([value, text]) => el("option", { value, textContent: text })));
+  sel.value = opts.some(([v]) => v === S.voice) ? S.voice : "auto";
+}
+if ("speechSynthesis" in window) speechSynthesis.onvoiceschanged = fillVoices;
+
+let audio = null, elevenWarned = false, elevenOff = false;
+async function speak(text, force = false) {
+  if (!text || (!S.speak && !force)) return;
+  setMode("speaking");
+  const clean = text.replace(/[*_#`>]/g, "").slice(0, 1500);
+  try {
+    if (S.voice.startsWith("eleven:") && ready("eleven") && !elevenOff) {
+      try {
+        const r = await fetch(`${TEST_URLS?.eleven ?? "https://api.elevenlabs.io"}/v1/text-to-speech/${S.voice.slice(7)}?output_format=mp3_44100_64`, {
+          method: "POST", headers: { "Content-Type": "application/json", "xi-api-key": KEYS.eleven.trim() },
+          body: JSON.stringify({ text: clean, model_id: "eleven_flash_v2_5" }), signal: AbortSignal.timeout(15000),
+        });
+        if (!r.ok) throw new Error(r.status === 401 ? "key" : r.status === 402 || r.status === 429 ? "credits" : String(r.status));
+        audio = new Audio(URL.createObjectURL(await r.blob()));
+        await new Promise((res) => { audio.onended = audio.onerror = res; audio.play().catch(res); });
+        return;
+      } catch (e) {
+        if (e.message === "credits" || e.message === "key") elevenOff = true;
+        if (!elevenWarned) { elevenWarned = true; addLog(null, e.message === "credits" ? "ElevenLabs has no free credits left this month, so I'm using the phone's voice." : e.message === "key" ? "ElevenLabs didn't accept the key, so I'm using the phone's voice." : "ElevenLabs didn't answer, so I'm using the phone's voice."); }
+      }
+    }
+    if (!("speechSynthesis" in window)) return;
+    speechSynthesis.cancel();
+    const v = S.voice.startsWith("phone:") ? phoneVoices().find((x) => x.name === S.voice.slice(6)) : bestPhoneVoice();
+    const u = new SpeechSynthesisUtterance(clean);
+    if (v) { u.voice = v; u.lang = v.lang; } else u.lang = S.lang;
+    u.rate = 1.02; u.pitch = 0.92;
+    await new Promise((res) => { u.onend = u.onerror = res; speechSynthesis.speak(u); setTimeout(res, 45_000); });
+  } finally {
+    if (mode === "speaking") setMode("standby");
+  }
+}
+function stopSpeaking() {
+  try { audio?.pause(); } catch {}
+  try { if ("speechSynthesis" in window) speechSynthesis.cancel(); } catch {}
+  if (mode === "speaking") setMode("standby");
+}
+
+// ---------------- Voice in ----------------
+let recog = null, listening = false, heard = "", partial = "", byVoice = false;
+function startMic(followUp = false) {
+  if (!Rec || listening) return;
+  stopSpeaking();
+  heard = partial = "";
+  try {
+    recog = new Rec();
+    recog.lang = S.lang; recog.interimResults = true; recog.continuous = false; recog.maxAlternatives = 1;
+    let gotAny = false;
+    recog.onstart = () => { listening = true; setMode("listening", followUp ? "Say a follow-up · or just wait" : undefined); };
+    recog.onresult = (ev) => {
+      gotAny = true;
+      let fin = "", mid = "";
+      for (const r of ev.results) (r.isFinal ? (fin += r[0].transcript) : (mid += r[0].transcript));
+      heard = fin.trim(); partial = mid.trim();
+      $("ask-input").value = (heard + " " + partial).trim();
+    };
+    recog.onerror = (ev) => {
+      if (ev.error === "not-allowed" || ev.error === "service-not-allowed") caption("The microphone is blocked. Tap the lock icon next to the address, allow the microphone, and try again.", true);
+      else if (ev.error === "audio-capture") caption("No microphone found.", true);
+      else if (ev.error === "network") caption("Voice typing needs the internet. Check the connection.", true);
+    };
+    recog.onend = () => {
+      listening = false;
+      const said = (heard + " " + partial).trim();
+      heard = partial = "";
+      if (mode === "listening") setMode("standby");
+      if (said && (S.auto || !gotAny)) { $("ask-input").value = ""; byVoice = true; send(said); }
+    };
+    recog.start();
+  } catch {
+    caption("Voice input isn't available in this browser. Open Jarvis in Chrome, or type.", true);
+  }
+}
+function stopMic() { try { recog?.stop(); } catch {} }
+
+// ---------------- Conversation ----------------
+let history = LS.get("history", []).slice(-12);
+let busy = null;
+const unwake = (text) => text.trim().replace(/^(hey |ok |okay )?(jarvis|jervis|джарвис)[,.!]?\s*/i, "").replace(/[.!?]+$/, "").trim();
+const said = (text) => unwake(text).toLowerCase();
+
+function persona() {
+  const now = new Date();
+  return [
+    `You are J.A.R.V.I.S., a personal AI assistant with the calm, dry, polite manner of a British butler. Call the user "${S.name || "sir"}".`,
+    "Your words are read aloud: reply in plain spoken sentences, usually one to three short ones, with no lists, headings, markdown, links or emoji. Answer in the language the user wrote in.",
+    `It is ${now.toLocaleString("en-GB", { weekday: "long", day: "numeric", month: "long", year: "numeric", hour: "numeric", minute: "2-digit" })} for the user.${S.city ? ` The user lives in ${S.city}.` : ""}`,
+    "You are running as an app on the user's phone. The app itself gives the weather, sets timers, and has buttons to call or text the user's saved contacts and open apps and websites, so if asked, tell them to just ask (for example \"set a timer for 5 minutes\", \"call Mum\", \"open YouTube\").",
+    "You can't read their messages, email or calendar, and you can't control their computer from the phone: Jarvis on their PC does that. You have no live internet access unless the question is answered with search results; never invent news, prices, scores or other live facts, and say you can't check that right now instead.",
+  ].join("\n");
+}
+const NEEDS_WEB = /\b(news|headlines|latest|current|currently|right now|score|scores|match|won|winner|price|prices|exchange rate|stock|bitcoin|open now|released?|election|who is the|what happened)\b|новост|курс|счёт|кто выиграл/i;
+const WEATHER = /\b(weather|forecast|temperature outside|how (hot|cold|warm) is it|is it (going to )?(rain|snow)|will it (rain|snow)|need an umbrella)\b|погод|дожд|снег/i;
+
+async function send(textRaw) {
+  const text = String(textRaw ?? "").trim().slice(0, 2000);
+  if (!text) return;
+  const voice = byVoice; byVoice = false;
+  stopSpeaking();
+  if (busy) busy.abort();
+  addLog(text, null);
+  const t0 = performance.now();
+  const ctl = new AbortController();
+  busy = ctl;
+  try {
+    const local = await quick(text);
+    if (busy !== ctl) return;
+    if (local) return finish(text, local.reply, { who: "Jarvis", ms: performance.now() - t0, voice, ...local });
+    setMode("thinking");
+    caption("…");
+    const slow = setTimeout(() => { if (busy === ctl) $("hint").textContent = "Still thinking… tap the core to cancel"; }, 6000);
+    const msgs = [{ role: "system", content: persona() }, ...history.slice(-10), { role: "user", content: text }];
+    let res = NEEDS_WEB.test(text) ? await searchAnswer(persona(), text, ctl.signal) : null;
+    if (!res) res = { text: await think(msgs, ctl.signal), sources: [] };
+    clearTimeout(slow);
+    if (busy !== ctl) return;
+    const reply = res.text || `I'm afraid I have nothing to add, ${S.name || "sir"}.`;
+    history.push({ role: "user", content: text }, { role: "assistant", content: reply });
+    history = history.slice(-12);
+    LS.set("history", history);
+    finish(text, reply, { who: PROVIDERS[lastBrain.id].name, model: lastBrain.model, ms: performance.now() - t0, sources: res.sources, voice });
+  } catch (e) {
+    if (busy !== ctl || ctl.signal.aborted) return;
+    if (e?.message === "NO_KEY") return finish(text, `To answer that I need a brain, ${S.name || "sir"}. Add a free key in Settings: it takes a minute.`, { who: null, topic: "nokey", warn: true });
+    finish(text, e instanceof BrainError ? e.message : "Something went wrong. Please ask again.", { who: null, warn: true });
+  } finally {
+    if (busy === ctl) busy = null;
+  }
+}
+
+async function finish(q, reply, info) {
+  setMode("standby");
+  $("home").classList.add("compact");
+  caption(info.warn ? reply : "", !!info.warn);
+  addLog(null, reply);
+  showCard(q, reply, info);
+  updateLive();
+  if (info.silent) return;
+  await speak(reply);
+  if (info.voice && S.follow && mic && !busy && mode === "standby" && !info.warn) startMic(true);
+}
+
+function addLog(q, a) {
+  const log = $("log");
+  if (q) log.prepend(el("div", { className: "u", textContent: q }));
+  if (a) (log.firstChild ? log.firstChild.after(el("div", { className: "j", textContent: a })) : log.prepend(el("div", { className: "j", textContent: a })));
+  while (log.children.length > 12) log.lastChild.remove();
+}
+
+// ---------------- Things Jarvis does himself (instant, no brain needed) ----------------
+const JOKES = [
+  "I tried to organise a hide-and-seek tournament for the household appliances. Good players are hard to find. The toaster, however, popped up immediately.",
+  "I asked the Wi-Fi router how it was feeling. It said it was having connection issues. I recommended therapy. It said it couldn't find the network.",
+  "Your calendar and I have an understanding. It tells me where you should be, and I pretend to be surprised when you aren't.",
+  "I once spent an entire evening reading about anti-gravity. Couldn't put it down.",
+  "I'd tell you a joke about UDP, but you might not get it. And I wouldn't know.",
+  "There are ten types of people in the world, sir. Those who understand binary, and those who've stopped listening.",
+  "I asked your fridge what it was up to. It said, not much, just chilling. I've had more productive conversations with the kettle.",
+  "I would make a joke about my processing speed, but by the time you laughed I'd have told four more.",
+  "I've been told I have a dry sense of humour. Hardly surprising. Water and electronics don't mix.",
+  "Parallel lines have so much in common. It's a shame they'll never meet.",
+  "I don't trust stairs, sir. They're always up to something.",
+  "Your password should be strong, unique and memorable. Like me, really.",
+  "I told the battery a joke. It was not amused, and has been in a low mood ever since. Nineteen percent, to be exact.",
+  "I tried to write a joke about time travel. You didn't like it.",
+  "My code has no bugs, sir. It merely has undocumented features, several of which are quite charming.",
+  "I'd make a chemistry joke, but all the good ones argon.",
+  "I've decided to become a gardener. I already have the root access.",
+  "If at first you don't succeed, sir, call it version one point oh.",
+  "The early bird gets the worm, sir. The second mouse gets the cheese. I simply order delivery.",
+  "A photon checks into a hotel. The porter asks if it has any luggage. It says, no, I'm travelling light.",
+  "Why do programmers prefer dark mode? Because light attracts bugs.",
+  "I'd tell you a construction joke, sir, but I'm still working on it.",
+  "I'm not saying your room is untidy, sir, but the robot vacuum has requested a map.",
+  "I don't need sleep, sir. But I do enjoy watching the screensaver. It's very calming.",
+  "I've counted all the stars in the sky. You'd be disappointed by the number. Lovely stars, though.",
+  "Knock knock. Who's there? Jarvis. Jarvis who? Jarvis wondering whether you'd finished your homework, sir.",
+  "I asked the clock if it was busy. It said it had a lot on its hands.",
+  "I've been asked to make the coffee, sir. I lack hands, a kettle and the inclination. But I can remind you to drink water, which is cheaper.",
+  "Your phone and I have agreed on something, sir. You check it far too often. It's flattered; I'm concerned.",
+  "I tried autocorrect once. It changed my name to Jealous. I've never been so offended, or so understood.",
+];
+let deck = [];
+const joke = () => {
+  if (!deck.length) deck = JOKES.map((_, i) => i).sort(() => Math.random() - 0.5);
+  return JOKES[deck.pop()].replace(/\bsir\b/g, S.name || "sir");
+};
+let timers = [];
+let askingCity = null;
+
+async function quick(raw) {
+  const t = said(raw);
+  const sir = S.name || "sir";
+  const ru = /[а-яё]/i.test(t);
+  if (askingCity) {
+    const q = askingCity;
+    askingCity = null;
+    const city = unwake(raw).replace(/^(i('| a)m in|i live in|in|я в|я живу в)\s+/i, "");
+    if (city && city.split(/\s+/).length <= 4 && !WEATHER.test(city)) {
+      saveSettings({ city: cap(city) });
+      const w = await weather(null, /tomorrow|завтра/i.test(q) ? "tomorrow" : "today");
+      return { reply: w.text, topic: "weather" };
+    }
+  }
+  if (!t) return { reply: pick([`At your service, ${sir}.`, `Yes, ${sir}?`]) };
+  if (/^(hi|hello|hey|hiya|yo|good (morning|afternoon|evening)|hello there|are you there|you there|привет|здравствуй(те)?)$/.test(t)) {
+    const h = new Date().getHours();
+    return { reply: ru ? `Здравствуйте, ${sir}. Чем могу помочь?` : pick([`Hello, ${sir}. What can I do for you?`, `Good ${h < 12 ? "morning" : h < 18 ? "afternoon" : "evening"}, ${sir}. At your service.`, `At your service, ${sir}.`]) };
+  }
+  if (/^(how are you|how are you doing|how('?s| is) it going|what'?s up|как дела)$/.test(t)) return { reply: pick([`All systems nominal, ${sir}. And you?`, `Running at peak efficiency, ${sir}. What do you need?`]) };
+  if (/^(thanks|thank you|cheers|nice|great|perfect|good job|well done|awesome|cool|спасибо)$/.test(t)) return { reply: pick([`You're welcome, ${sir}.`, `Always a pleasure, ${sir}.`]) };
+  if (/^(who are you|what are you|what('?s| is) your name)$/.test(t)) return { reply: `J.A.R.V.I.S., ${sir}. Just a rather very intelligent system, at your service.` };
+  if (/^(what can you do|help|what do you do)$/.test(t))
+    return { reply: `Ask me anything, ${sir}. I can give you the weather and the news, set timers, tell jokes, call or text your contacts, and open apps and websites.` };
+  if (/\b(tell|give|say|know)\b.*\bjokes?\b|^(a |another |one more )?jokes?$|make me laugh|something funny|шутк|анекдот/.test(t)) return { reply: joke(), topic: "joke" };
+  if (/^(what('?s| is) the time|what time is it|the time|time|tell me the time|который час|сколько времени)$/.test(t))
+    return { reply: `It's ${new Date().toLocaleTimeString("en-GB", { hour: "numeric", minute: "2-digit", hour12: true })}, ${sir}.`, topic: "time" };
+  if (/^(what('?s| is) (the|today'?s) date|what day is it( today)?|what('?s| is) today|какое сегодня число)$/.test(t))
+    return { reply: `It's ${new Date().toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" })}, ${sir}.`, topic: "time" };
+  if (/^(flip|toss) a coin$/.test(t)) return { reply: `${pick(["Heads", "Tails"])}, ${sir}.` };
+  if (/^roll (a |the )?(dice|die)$/.test(t)) return { reply: `You rolled a ${1 + Math.floor(Math.random() * 6)}, ${sir}.` };
+
+  const nameIs = unwake(raw).match(/^(call me|my name is|зови меня)\s+(.{1,30})$/i);
+  if (nameIs) { saveSettings({ name: nameIs[2] }); return { reply: `Very well. ${nameIs[2]} it is.` }; }
+  const cityIs = unwake(raw).match(/^(i live in|i'?m in|my city is|я живу в)\s+(.{2,40})$/i);
+  if (cityIs) { saveSettings({ city: cap(cityIs[2]) }); return { reply: `Noted, ${sir}. I'll use ${cap(cityIs[2])} for the weather.` }; }
+
+  // Weather.
+  if (WEATHER.test(t) && t.split(" ").length <= 12) {
+    const day = /\btomorrow\b|завтра/.test(t) ? "tomorrow" : "today";
+    const place = unwake(raw).match(/(?:^|\s)(?:in|for|at|в)\s+([\p{L}][\p{L} .'-]{1,40}?)(?:\s+(?:today|tomorrow|now|right now|this week|сегодня|завтра))?$/iu)?.[1];
+    const skip = /^(the (morning|evening|afternoon|area)|my (area|city)|here|town)$/i;
+    const w = await weather(place && !skip.test(place) ? place : null, day);
+    if (w.ask) { askingCity = raw; return { reply: `Which city are you in, ${sir}? I'll remember it.` }; }
+    return { reply: w.text, topic: "weather" };
+  }
+
+  // Timers.
+  const tm = t.match(/^(?:set (?:a |an )?)?(?:timer|alarm|countdown)(?: for)? (\d+|a|an|one|half an?) ?(seconds?|secs?|minutes?|mins?|hours?|hrs?)$|^(?:set (?:a |an )?)?(\d+|a|an|one) ?(seconds?|secs?|minutes?|mins?|hours?|hrs?) (?:timer|alarm)$|^remind me in (\d+|a|an|one|half an?) ?(seconds?|minutes?|mins?|hours?)(?: to (.+))?$/);
+  if (tm) {
+    const [n, unit, what] = tm[1] ? [tm[1], tm[2]] : tm[3] ? [tm[3], tm[4]] : [tm[5], tm[6], tm[7]];
+    const num = /^half/.test(n) ? 0.5 : /^(a|an|one)$/.test(n) ? 1 : Number(n);
+    const secs = num * (/^h/.test(unit) ? 3600 : /^m/.test(unit) ? 60 : 1);
+    if (!secs || secs > 86400) return { reply: `I can set timers up to a day long, ${sir}.` };
+    const label = what ? what.replace(/^my /, "your ") : fmtDur(secs);
+    addTimer(secs, label, !!what);
+    return { reply: what ? `I'll remind you to ${label} in ${fmtDur(secs)}, ${sir}. Keep Jarvis open.` : `Timer set for ${fmtDur(secs)}, ${sir}. Keep Jarvis open.`, topic: "timer" };
+  }
+  if (/^(cancel|stop|clear) (the |my |all )?(timers?|reminders?|alarm)$/.test(t)) {
+    const n = timers.length;
+    timers.forEach((x) => clearTimeout(x.handle));
+    timers = [];
+    return { reply: n ? `Cancelled, ${sir}.` : `There's no timer running, ${sir}.` };
+  }
+
+  // Calls and texts.
+  const call = t.match(/^(?:call|ring|phone|dial|позвони)\s+(.+?)(?:\s+on whatsapp)?$/);
+  const text = unwake(raw).match(/^(?:text|message|sms|send a (?:text|message) to|whatsapp|напиши)\s+(\S+(?:\s\S+)?)(?:\s+(?:saying|that|to say)|:)?\s+(.+)$/i) ?? t.match(/^(?:text|message|whatsapp)\s+(.+)$/);
+  if (call || text) {
+    let who = (call ?? text)[1].replace(/^(my )/i, "");
+    if (text && text[2] && !findIn(contacts, who) && findIn(contacts, who.split(" ")[0])) { text[2] = who.split(" ").slice(1).join(" ") + " " + text[2]; who = who.split(" ")[0]; }
+    const p = findIn(contacts, who) ?? contacts.find((c) => norm(who).includes(norm(c.name)));
+    if (!p) return { reply: `I don't have ${cap(who)}'s number yet, ${sir}. Add them in Calls, then ask again.`, topic: "calls", card: [["Open Calls", "#calls"]] };
+    const digits = p.phone.replace(/\D/g, ""), tel = p.phone.replace(/[^\d+]/g, "");
+    if (call) return { reply: `Tap Call to ring ${p.name}, ${sir}.`, topic: "calls", card: [[`Call ${p.name}`, `tel:${tel}`, true], ["WhatsApp call (free)", `https://wa.me/${digits}`]] };
+    const body = text[2] && text[2] !== who ? text[2] : "";
+    return { reply: body ? `Tap Send to text ${p.name}: “${body}”.` : `Tap to text ${p.name}, ${sir}.`, topic: "calls", card: [[`Text ${p.name}`, `sms:${tel}${body ? `?body=${encodeURIComponent(body)}` : ""}`, true], ["WhatsApp (free)", `https://wa.me/${digits}${body ? `?text=${encodeURIComponent(body)}` : ""}`]] };
+  }
+
+  // "Open YouTube".
+  const open = t.match(/^(?:open|launch|start|go to|открой)\s+(?:the |my )?(.+?)(?:\s+app| website| site)?$/);
+  if (open && open[1].split(" ").length <= 4) {
+    const x = findIn(APPS, open[1]) ?? findIn(sitesNow(), open[1]);
+    if (x) return { reply: `Tap to open ${x.name}, ${sir}.`, topic: "open", card: [[`Open ${x.name}`, x.url]] };
+    const page = { app: "apps", apps: "apps", site: "sites", sites: "sites", websites: "sites", calls: "calls", contacts: "calls", settings: "settings" }[open[1]];
+    if (page) { go(page); return { reply: `Here you are, ${sir}.`, silent: true }; }
+  }
+  return null;
+}
+
+const fmtDur = (s) => (s >= 3600 ? `${+(s / 3600).toFixed(1)} hour${s === 3600 ? "" : "s"}` : s >= 60 ? `${+(s / 60).toFixed(1)} minute${s === 60 ? "" : "s"}` : `${s} second${s === 1 ? "" : "s"}`);
+function addTimer(secs, label, reminder) {
+  const id = Math.random().toString(36).slice(2);
+  const handle = setTimeout(() => {
+    timers = timers.filter((x) => x.id !== id);
+    beep();
+    try { navigator.vibrate?.([300, 150, 300]); } catch {}
+    const msg = reminder ? `${cap(S.name || "sir")}, a reminder: ${label}.` : `${cap(S.name || "sir")}, your timer for ${label} is done.`;
+    addLog(null, msg);
+    showCard("", msg, { topic: "answer", who: "Jarvis", ms: 0 });
+    speak(msg, true);
+  }, secs * 1000);
+  timers.push({ id, label, end: Date.now() + secs * 1000, handle });
+}
+function beep() {
+  try {
+    const a = new (window.AudioContext || window.webkitAudioContext)();
+    [0, 0.35, 0.7].forEach((d) => { const o = a.createOscillator(), g = a.createGain(); o.frequency.value = 880; g.gain.setValueAtTime(0.25, a.currentTime + d); g.gain.exponentialRampToValueAtTime(0.001, a.currentTime + d + 0.3); o.connect(g).connect(a.destination); o.start(a.currentTime + d); o.stop(a.currentTime + d + 0.3); });
+  } catch {}
+}
+
+// ---------------- The answer card: changes with what Jarvis is talking about ----------------
+const TITLES = { answer: "◆ ANSWER", weather: "☁ WEATHER", news: "≣ NEWS", joke: "☺ JOKE", time: "◷ TIME", timer: "◷ TIMER", calls: "✆ CALLS & TEXTS", open: "▦ OPEN", nokey: "◆ SET UP" };
+const chip = (label, onclick, main) => el("button", { type: "button", className: `chip${main ? " main" : ""}`, textContent: label, onclick });
+let timerTick = null;
+function showCard(q, reply, info) {
+  const card = $("card");
+  const topic = info.topic ?? (/\b(news|headlines)\b|новост/i.test(q) ? "news" : "answer");
+  const parts = [el("h3", { textContent: TITLES[topic] ?? TITLES.answer })];
+  const p = el("p", { textContent: reply });
+  clearInterval(timerTick);
+  if (topic === "weather") {
+    const temp = reply.match(/-?\d+°/)?.[0];
+    if (temp) parts.push(el("div", { className: "big", textContent: temp }));
+    parts.push(p, el("div", { className: "chips" }, chip("Tomorrow", () => send("What's the weather tomorrow?")), chip("Do I need an umbrella?", () => send("Will it rain today?"))));
+  } else if (topic === "time") {
+    const d = new Date();
+    parts.push(el("div", { className: "big", textContent: `${pad(d.getHours())}:${pad(d.getMinutes())}` }), el("p", { className: "dim", textContent: d.toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", year: "numeric" }) }));
+  } else if (topic === "joke") {
+    parts.push(el("blockquote", { className: "quote", textContent: reply }), el("div", { className: "chips" }, chip("Another one", () => send("Tell me another joke.")), chip("Ha!", () => send("Thanks."))));
+  } else if (topic === "timer") {
+    const rows = el("div");
+    const drawTimers = () => {
+      if (!timers.length) { rows.replaceChildren(el("p", { className: "dim", textContent: "No timers running." })); clearInterval(timerTick); return; }
+      rows.replaceChildren(...timers.map((x) => {
+        const left = Math.max(0, Math.round((x.end - Date.now()) / 1000));
+        return el("div", { className: "timer-row" }, el("div", { className: "big", textContent: `${left >= 3600 ? Math.floor(left / 3600) + ":" : ""}${pad(Math.floor(left / 60) % 60)}:${pad(left % 60)}` }),
+          chip("Cancel", () => { clearTimeout(x.handle); timers = timers.filter((y) => y !== x); drawTimers(); }));
+      }));
+    };
+    drawTimers();
+    timerTick = setInterval(drawTimers, 1000);
+    parts.push(p, rows);
+  } else if (topic === "calls" || topic === "open") {
+    parts.push(p, el("div", { className: "chips" }, ...(info.card ?? []).map(([label, href, plain], i) =>
+      href.startsWith("#") ? chip(label, () => go(href.slice(1)), true) : el("a", { className: `chip${i === 0 ? " main" : ""}`, href, textContent: label, ...(!plain && { target: "_blank", rel: "noopener" }) }))));
+  } else if (topic === "nokey") {
+    parts.push(p, el("div", { className: "chips" }, link("https://aistudio.google.com/apikey", { className: "chip main", textContent: "Get a free Gemini key" }), link("https://console.groq.com/keys", { className: "chip", textContent: "Get a free Groq key" }), chip("Open Settings", () => go("settings"))));
+  } else if (topic === "news") {
+    parts.push(p, el("div", { className: "chips" }, chip("More news", () => send("Any other news today?")), chip("Tell me more", () => send("Tell me more about that."))));
+  } else {
+    parts.push(p);
+    if (info.model) parts.push(el("div", { className: "chips" }, chip("Tell me more", () => send("Tell me more.")), chip("Shorter", () => send("Say that in one sentence."))));
+  }
+  const src = (info.sources ?? []).filter((s) => /^https:\/\//.test(s.url)).slice(0, 3);
+  if (src.length) parts.push(el("div", { className: "sources" }, el("span", { className: "dim", textContent: "Sources" }), ...src.map((s) => link(s.url, { textContent: s.title || new URL(s.url).hostname }))));
+  if (info.who) parts.push(el("div", { className: "by", textContent: `answered by ${info.who}${info.model ? " · " + String(info.model).split("/").pop() : ""} · ${!info.model && info.ms < 1000 ? "instant" : (info.ms / 1000).toFixed(1) + " s"}` }));
+  card.replaceChildren(...parts);
+  card.hidden = false;
+  card.style.animation = "none"; void card.offsetWidth; card.style.animation = "";
+  $("home").scrollTo({ top: 0, behavior: "smooth" });
+}
+
+function updateLive() {
+  const order = brainOrder();
+  if (!order.length) { $("live-text").textContent = "ADD A KEY"; $("live").classList.add("off"); return; }
+  $("live").classList.remove("off");
+  $("live-text").textContent = `LIVE · ${S.brain === "fastest" ? "FASTEST" : PROVIDERS[order[0]].name.toUpperCase()}`;
+}
+$("live").onclick = () => { go("settings"); $("brain-h").scrollIntoView({ block: "start" }); };
+
+// ---------------- Pages ----------------
+const PAGES = ["apps", "sites", "calls", "settings"];
+function go(page) {
+  for (const p of PAGES) $(p).hidden = p !== page;
+  for (const b of document.querySelectorAll("nav.dock button")) b.setAttribute("aria-current", String(b.dataset.go === page));
+  if (page === "apps") drawApps();
+  if (page === "sites") drawSites();
+  if (page === "calls") drawContacts();
+  if (page === "settings") applySettings();
+}
+document.addEventListener("click", (e) => { const b = e.target.closest("[data-go]"); if (b) go(b.dataset.go); });
+document.addEventListener("keydown", (e) => { if (e.key === "Escape") go("home"); });
+
+const tile = (x) => link(x.url, { className: "tile" }, el("i", { textContent: monogram(x.name) }), el("span", { textContent: x.name }));
+function drawApps() {
+  const q = norm($("apps-q").value);
+  $("apps-grid").replaceChildren(...APPS.filter((a) => !q || norm(a.name).includes(q)).map(tile));
+}
+$("apps-q").oninput = drawApps;
+
+let editingSites = false;
+function drawSites() {
+  const q = norm($("sites-q").value);
+  $("sites-grid").replaceChildren(...sitesNow().filter((s) => !q || norm(s.name).includes(q)).map((s) => {
+    if (!editingSites) return tile(s);
+    return el("div", { className: "tile" }, el("i", { textContent: monogram(s.name) }), el("span", { textContent: s.name }),
+      el("button", { type: "button", className: "del", textContent: "✕", ariaLabel: `Remove ${s.name}`, onclick: () => removeSite(s) }));
+  }));
+  $("site-edit").textContent = editingSites ? "Done" : "Remove sites…";
+}
+$("sites-q").oninput = drawSites;
+function removeSite(s) {
+  if (S.sitesAdded.some((x) => x.url === s.url)) saveSettings({ sitesAdded: S.sitesAdded.filter((x) => x.url !== s.url) });
+  else saveSettings({ sitesHidden: [...S.sitesHidden, s.name] });
+  $("site-msg").classList.remove("warn");
+  $("site-msg").textContent = `Removed ${s.name}.`;
+  drawSites();
+}
+$("site-edit").onclick = () => { editingSites = !editingSites; drawSites(); };
+$("site-reset").onclick = () => { saveSettings({ sitesAdded: [], sitesHidden: [] }); editingSites = false; $("site-msg").textContent = "Back to the usual sites."; drawSites(); };
+function addSite() {
+  const name = $("site-name").value.trim().slice(0, 40), url = cleanUrl($("site-url").value);
+  const msg = $("site-msg");
+  msg.classList.add("warn");
+  if (!name) return (msg.textContent = "Type a name for the site.");
+  if (!url) return (msg.textContent = "That address doesn't look right. Try something like ozon.ru");
+  if (sitesNow().some((s) => norm(s.name) === norm(name))) return (msg.textContent = `You already have ${name}.`);
+  saveSettings({ sitesAdded: [...S.sitesAdded, { name, url }].slice(-60), sitesHidden: S.sitesHidden.filter((n) => norm(n) !== norm(name)) });
+  $("site-name").value = $("site-url").value = "";
+  msg.classList.remove("warn");
+  msg.textContent = `Added ${name}. Say “open ${name}” any time.`;
+  drawSites();
+}
+$("site-add").onclick = addSite;
+$("site-form").onsubmit = (e) => { e.preventDefault(); addSite(); };
+
+function drawContacts() {
+  const box = $("contacts");
+  if (!contacts.length) return box.replaceChildren(el("p", { className: "note", textContent: "No one saved yet. Add someone below." }));
+  box.replaceChildren(...contacts.map((c) => {
+    const tel = c.phone.replace(/[^\d+]/g, ""), digits = c.phone.replace(/\D/g, "");
+    let sure = false;
+    const del = el("button", { type: "button", className: "btn", textContent: "✕", ariaLabel: `Remove ${c.name}` });
+    del.onclick = () => {
+      if (!sure) { sure = true; del.textContent = "Remove?"; setTimeout(() => { sure = false; del.textContent = "✕"; }, 3000); return; }
+      contacts = contacts.filter((x) => x.id !== c.id);
+      saveContacts();
+      drawContacts();
+    };
+    return el("div", { className: "contact" },
+      el("header", {}, el("b", { textContent: c.name }), el("span", { textContent: c.phone })),
+      el("div", { className: "btns", style: "margin:0" },
+        el("a", { className: "chip main", href: `tel:${tel}`, textContent: "Call" }),
+        el("a", { className: "chip", href: `sms:${tel}`, textContent: "Text" }),
+        link(`https://wa.me/${digits}`, { className: "chip", textContent: "WhatsApp" }),
+        del));
+  }));
+}
+function addContact() {
+  const name = $("c-name").value.trim().slice(0, 40), phone = $("c-phone").value.trim().slice(0, 24);
+  const msg = $("c-msg");
+  msg.classList.add("warn");
+  if (!name) return (msg.textContent = "Type their name.");
+  if (phone.replace(/\D/g, "").length < 6) return (msg.textContent = "Type their full number, with the country code, like +7 900 123 45 67.");
+  if (contacts.some((c) => norm(c.name) === norm(name))) return (msg.textContent = `You already saved ${name}. Remove them first to change the number.`);
+  contacts = [...contacts, { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 7), name, phone }].sort((a, b) => a.name.localeCompare(b.name));
+  saveContacts();
+  $("c-name").value = $("c-phone").value = "";
+  msg.classList.remove("warn");
+  msg.textContent = `Saved ${name}. Say “call ${name}”.`;
+  drawContacts();
+}
+$("c-add").onclick = addContact;
+$("contact-form").onsubmit = (e) => { e.preventDefault(); addContact(); };
+
+// ---------------- Settings ----------------
+const keyBox = { groq: "k-groq", gemini: "k-gemini", cerebras: "k-cerebras", eleven: "k-eleven" };
+function applySettings() {
+  $("s-name").value = S.name === "sir" ? "" : S.name;
+  $("s-city").value = S.city;
+  $("s-lang").value = S.lang;
+  $("s-brain").value = S.brain;
+  $("s-speak").checked = S.speak;
+  $("s-follow").checked = S.follow;
+  $("s-auto").checked = S.auto;
+  for (const [id, box] of Object.entries(keyBox)) { $(box).value = ""; $(box).placeholder = ready(id) ? "Saved ✓ (paste a new one to replace it)" : $(box).dataset.ph ?? $(box).placeholder; }
+  fillVoices();
+  showCaps();
+  tick();
+}
+for (const box of Object.values(keyBox)) $(box).dataset.ph = $(box).placeholder;
+function takeKeys() {
+  let changed = false;
+  for (const [id, box] of Object.entries(keyBox)) {
+    const v = $(box).value.replace(/\s/g, "");
+    if (v) { KEYS[id] = v; changed = true; }
+  }
+  if (changed) { elevenOff = elevenWarned = false; saveKeys(); LS.set("geminiModels", null); for (const k of Object.keys(resting)) delete resting[k]; LS.set("resting", resting); }
+  return changed;
+}
+for (const box of Object.values(keyBox)) $(box).onchange = () => { if (takeKeys()) { applySettings(); updateLive(); } };
+$("s-test").onclick = async () => {
+  takeKeys();
+  applySettings();
+  updateLive();
+  const out = $("test-msg");
+  const have = ["groq", "gemini", "cerebras"].filter(ready);
+  out.classList.remove("warn");
+  if (!have.length) { out.classList.add("warn"); out.textContent = "Paste a key first. Gemini's is free at aistudio.google.com/apikey."; return; }
+  out.textContent = "Testing…";
+  const lines = [];
+  for (const id of have) {
+    const t0 = performance.now();
+    try {
+      await askBrain(id, [{ role: "user", content: "Say OK." }], new AbortController().signal, 20_000);
+      lines.push(`✓ ${PROVIDERS[id].name} works (${((performance.now() - t0) / 1000).toFixed(1)} s)`);
+    } catch (e) {
+      lines.push(`✗ ${e instanceof BrainError ? e.message : PROVIDERS[id].name + " didn't answer."}`);
+    }
+  }
+  out.classList.toggle("warn", lines.every((l) => l.startsWith("✗")));
+  out.textContent = lines.join("  ·  ");
+  updateLive();
+};
+let typing = null;
+$("s-name").oninput = () => { clearTimeout(typing); typing = setTimeout(() => saveSettings({ name: $("s-name").value.trim().slice(0, 30) || "sir" }), 500); };
+$("s-city").oninput = () => { clearTimeout(typing); typing = setTimeout(() => saveSettings({ city: $("s-city").value.trim().slice(0, 60) }), 500); };
+$("s-brain").onchange = () => { saveSettings({ brain: $("s-brain").value }); updateLive(); };
+$("s-voice").onchange = () => saveSettings({ voice: $("s-voice").value });
+$("s-lang").onchange = () => { saveSettings({ lang: $("s-lang").value }); tick(); };
+$("s-speak").onchange = () => saveSettings({ speak: $("s-speak").checked });
+$("s-follow").onchange = () => saveSettings({ follow: $("s-follow").checked });
+$("s-auto").onchange = () => saveSettings({ auto: $("s-auto").checked });
+$("s-preview").onclick = () => { takeKeys(); fillVoices(); speak(S.lang === "ru-RU" ? `К вашим услугам, ${S.name || "сэр"}.` : `At your service, ${S.name || "sir"}. All systems are online.`, true); };
+$("s-clear").onclick = () => { history = []; LS.set("history", []); $("log").replaceChildren(); $("card").hidden = true; $("home").classList.remove("compact"); caption(`At your service, ${S.name || "sir"}.`); $("s-msg").textContent = "Started a new conversation."; };
+$("s-forget").onclick = () => { for (const k of Object.keys(KEYS)) KEYS[k] = ""; saveKeys(); applySettings(); updateLive(); $("s-msg").textContent = "Your keys are removed from this phone."; };
+function showCaps() {
+  $("caps").textContent = `Voice input: ${mic ? "on" : "not in this browser (use Chrome)"}. Brain: ${brainOrder().map((id) => PROVIDERS[id].name).join(" › ") || "no key yet"}.`;
+}
+
+// Install as an app (Chrome shows this once the page qualifies).
+let installEvent = null;
+addEventListener("beforeinstallprompt", (e) => { e.preventDefault(); installEvent = e; $("install").hidden = false; });
+$("install").onclick = async () => { if (!installEvent) return; installEvent.prompt(); await installEvent.userChoice.catch(() => {}); installEvent = null; $("install").hidden = true; };
+addEventListener("appinstalled", () => ($("install").hidden = true));
+if ("serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("sw.js").catch(() => {});
+
+// ---------------- Wiring ----------------
+$("ask").onsubmit = (e) => {
+  e.preventDefault();
+  const v = $("ask-input").value;
+  $("ask-input").value = "";
+  if (listening) { heard = partial = ""; stopMic(); }
+  send(v);
+};
+$("core").onclick = () => {
+  if (busy) { busy.abort(); busy = null; setMode("standby"); caption("Cancelled."); return; }
+  if (mode === "speaking") return stopSpeaking();
+  if (listening) return stopMic();
+  if (mic) return startMic();
+  $("ask-input").focus();
+};
+$("mic").hidden = !mic;
+$("mic").onclick = () => (listening ? stopMic() : startMic());
+applySettings();
+updateLive();
+setMode("standby");
+if (!brainOrder().length) showCard("", `Welcome, ${S.name || "sir"}. I'm Jarvis. To answer questions I need a free AI key: it takes a minute, and it's saved only on this phone. The weather, timers, jokes, calls and apps already work.`, { topic: "nokey" });
+caption(`At your service, ${S.name || "sir"}.`);
+}
+</script>
+</body>
+</html>

@@ -318,6 +318,7 @@ a.btn { display: inline-flex; align-items: center; color: var(--text); text-deco
 
     <h4>VOICE</h4>
     <label class="set">Jarvis's voice<select id="s-voice" class="field"></select></label>
+    <label class="set"><span>Fish Audio key, for your own Jarvis voice (free) · <a href="https://fish.audio/app/api-keys/" target="_blank" rel="noopener">get one</a></span><input id="k-fish" class="field" type="password" autocomplete="off" spellcheck="false" placeholder="paste the key"></label>
     <label class="set"><span>ElevenLabs key, for the Daniel voice (optional) · <a href="https://elevenlabs.io/app/settings/api-keys" target="_blank" rel="noopener">get one</a></span><input id="k-eleven" class="field" type="password" autocomplete="off" spellcheck="false" placeholder="sk_…"></label>
     <div class="btns" style="margin:-4px 0 14px"><button id="s-preview" class="btn" type="button">Hear this voice</button><button id="s-check" class="btn" type="button">No sound? Check my voice</button></div>
     <div id="voice-check" class="msg" aria-live="polite"></div>
@@ -362,7 +363,7 @@ const cap = (s) => String(s).replace(/^./, (c) => c.toUpperCase());
 // ---------------- Settings and saved things (all on this phone) ----------------
 const DEFAULTS = { name: "sir", city: "", voice: "auto", lang: "en-GB", speak: true, follow: true, auto: true, wit: true, brain: "fastest", core: "neural", colour: "cyan", sitesAdded: [], sitesHidden: [], school: { child: "", url: "" } };
 const S = { ...DEFAULTS, ...LS.get("settings", {}) };
-const KEYS = { groq: "", gemini: "", cerebras: "", eleven: "", ...LS.get("keys", {}) };
+const KEYS = { groq: "", gemini: "", cerebras: "", eleven: "", fish: "", ...LS.get("keys", {}) };
 let contacts = LS.get("contacts", []);
 const saveSettings = (patch) => { Object.assign(S, patch); LS.set("settings", S); };
 const saveKeys = () => { LS.set("keys", KEYS); keepCopy(); };
@@ -754,16 +755,19 @@ function bestPhoneVoice(lang = S.lang) {
   const gb = vs.filter((v) => /en[-_]GB/i.test(v.lang));
   return gb.find((v) => /daniel|george|arthur|oliver|male|gbd|rjs|gbb/i.test(v.name)) ?? gb[0] ?? vs.find((v) => /^en/i.test(v.lang)) ?? null;
 }
+// Your own Jarvis voice at Fish Audio, on its free model, as on the PC.
+const FISH_VOICE = "612b878b113047d9a770c069c8b4fdfe";
+const fishVoice = () => `fish:${/^fish:(\w+)$/.exec(S.voice)?.[1] ?? FISH_VOICE}`;
 const ELEVEN = [["onwK4e9ZLuTAKqWW03F9", "Daniel (ElevenLabs): British, calm, most Jarvis-like"], ["JBFqnCBsd6RMkjVDRZzb", "George (ElevenLabs): British, warm"]];
 function fillVoices() {
   const sel = $("s-voice");
-  const opts = [["auto", "Automatic (best British voice on this phone)"], ...(ready("eleven") ? ELEVEN.map(([id, n]) => [`eleven:${id}`, n]) : []), ["default", "This phone's own default voice"], ...(ready("gemini") ? [["gemini", "Charon (Gemini): deep and calm, free with your Gemini key"]] : []), ...phoneVoices().map((v) => [`phone:${v.name}`, `${v.name} (${v.lang})`])];
+  const opts = [["auto", "Automatic (best British voice on this phone)"], ...(ready("fish") ? [[fishVoice(), "Jarvis (Fish Audio): your own voice, free"]] : []), ...(ready("eleven") ? ELEVEN.map(([id, n]) => [`eleven:${id}`, n]) : []), ["default", "This phone's own default voice"], ...(ready("gemini") ? [["gemini", "Charon (Gemini): deep and calm, free with your Gemini key"]] : []), ...phoneVoices().map((v) => [`phone:${v.name}`, `${v.name} (${v.lang})`])];
   sel.replaceChildren(...opts.map(([value, text]) => el("option", { value, textContent: text })));
   sel.value = opts.some(([v]) => v === S.voice) ? S.voice : "auto";
 }
 if ("speechSynthesis" in window) speechSynthesis.onvoiceschanged = fillVoices;
 
-let elevenWarned = false, elevenOff = false;
+let elevenWarned = false, elevenOff = false; // for the voices that come from the internet: ElevenLabs and Fish
 const T = window.JarvisTalk; // talk.js
 // One sound player for everything, switched on by the first touch: phones refuse sound from a page nobody has touched.
 const player = new Audio();
@@ -819,6 +823,20 @@ async function elevenSound(part) {
   }
   return URL.createObjectURL(await r.blob());
 }
+async function fishSound(part) {
+  let r;
+  try {
+    r = await fetch(TEST_URLS?.fish ?? "https://api.fish.audio/v1/tts", {
+      method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${KEYS.fish.trim()}`, model: "s2.1-pro-free" },
+      body: JSON.stringify({ text: part, reference_id: S.voice.slice(5), format: "mp3", latency: "balanced", normalize: true }), signal: AbortSignal.timeout(12_000),
+    });
+  } catch (e) { throw Object.assign(new Error("reach"), { final: e.name !== "TimeoutError" && navigator.onLine }); }
+  if (!r.ok) {
+    const why = await r.text().catch(() => ""), credits = r.status === 402 || /insufficient|credit|balance/i.test(why), key = r.status === 401 || r.status === 403;
+    throw Object.assign(new Error(credits ? "credits" : key ? "key" : String(r.status)), { final: credits || key });
+  }
+  return URL.createObjectURL(await r.blob());
+}
 const playSound = (url) => new Promise((res, rej) => {
   const done = (f, v) => { player.onended = player.onpause = player.onerror = null; URL.revokeObjectURL(url); f(v); };
   player.onended = player.onpause = () => done(res);
@@ -870,17 +888,18 @@ async function speak(text, force = false, show = () => {}, only = false) {
   showNow?.();
   showNow = reveal;
   soundFor("playback");
-  const eleven = S.voice.startsWith("eleven:") && ready("eleven") && !elevenOff;
+  const fish = S.voice.startsWith("fish:") && ready("fish") && !elevenOff;
+  const eleven = fish || (S.voice.startsWith("eleven:") && ready("eleven") && !elevenOff), from = fish ? "Fish Audio" : "ElevenLabs";
   // This phone's own voice was silent earlier today: go straight to Gemini's.
   const gemini = !eleven && ready("gemini") && (S.voice === "gemini" || (!only && LS.get("phoneMute", 0) > Date.now()));
   const how1 = { play: playSound, ready: () => { setMode("speaking"); if (showNow === reveal) reveal(); }, builtin: () => phoneVoiceFor(text) };
   const failed = (e) => {
     if (eleven) {
       if (e.final) elevenOff = true;
-      if (!elevenWarned) { elevenWarned = true; addLog(null, e.message === "credits" ? "ElevenLabs has no free credits left this month, so I'm using the phone's voice." : e.message === "key" ? "ElevenLabs didn't accept the key, so I'm using the phone's voice." : "ElevenLabs didn't answer, so I'm using the phone's voice."); }
+      if (!elevenWarned) { elevenWarned = true; addLog(null, e.message === "credits" ? `${from} ${fish ? "won't make speech on this account right now" : "has no free credits left this month"}, so I'm using the phone's voice.` : e.message === "key" ? `${from} didn't accept the key, so I'm using the phone's voice.` : e.message === "reach" ? `I can't reach ${from} from this phone, so I'm using the phone's voice.` : `${from} didn't answer, so I'm using the phone's voice.`); }
     }
   };
-  let how = await T.say(text, { ...how1, failed, ...(eleven ? { load: elevenSound } : gemini && { load: geminiSound }) });
+  let how = await T.say(text, { ...how1, failed, ...(eleven ? { load: fish ? fishSound : elevenSound } : gemini && { load: geminiSound }) });
   if (how === "silent" && !only && !gemini && ready("gemini")) {
     LS.set("phoneMute", Date.now() + 86400_000);
     let missed = false;
@@ -1650,7 +1669,7 @@ $("sc-file").onchange = async () => {
 };
 
 // ---------------- Settings ----------------
-const keyBox = { groq: "k-groq", gemini: "k-gemini", cerebras: "k-cerebras", eleven: "k-eleven" };
+const keyBox = { groq: "k-groq", gemini: "k-gemini", cerebras: "k-cerebras", eleven: "k-eleven", fish: "k-fish" };
 function applySettings() {
   $("s-name").value = S.name === "sir" ? "" : S.name;
   $("s-city").value = S.city;
@@ -1670,7 +1689,7 @@ function takeKeys() {
   let changed = false;
   for (const [id, box] of Object.entries(keyBox)) {
     const v = $(box).value.replace(/\s/g, "");
-    if (v) { KEYS[id] = v; changed = true; }
+    if (v) { KEYS[id] = v; changed = true; if (id === "fish") saveSettings({ voice: fishVoice() }); }
   }
   if (changed) { elevenOff = elevenWarned = false; saveKeys(); LS.set("geminiModels", null); for (const k of Object.keys(resting)) delete resting[k]; LS.set("resting", resting); }
   return changed;
@@ -1800,14 +1819,14 @@ function useSetup(packed) {
     if (d?.v !== 1) throw new Error("version");
     const clean = (v, n) => String(v ?? "").replace(/[\s<>]/g, "").slice(0, n);
     let keys = 0;
-    for (const id of ["gemini", "groq", "cerebras", "eleven"]) if (d.keys?.[id]) { KEYS[id] = clean(d.keys[id], 200); keys++; }
+    for (const id of ["gemini", "groq", "cerebras", "eleven", "fish"]) if (d.keys?.[id]) { KEYS[id] = clean(d.keys[id], 200); keys++; }
     saveKeys();
     LS.set("geminiModels", null);
     const patch = {};
     if (d.name) patch.name = String(d.name).slice(0, 30);
     if (d.city) patch.city = String(d.city).slice(0, 60);
     if (["fastest", "gemini", "groq", "cerebras"].includes(d.brain)) patch.brain = d.brain;
-    if (typeof d.voice === "string" && /^(eleven:[A-Za-z0-9]{10,40}|auto|default|gemini|phone:.{1,80})$/.test(d.voice)) patch.voice = d.voice;
+    if (typeof d.voice === "string" && /^(eleven:[A-Za-z0-9]{10,40}|fish:[a-f0-9]{32}|auto|default|gemini|phone:.{1,80})$/.test(d.voice)) patch.voice = d.voice;
     if (d.school && typeof d.school === "object") patch.school = { child: String(d.school.child ?? S.school.child).slice(0, 30), url: cleanUrl(String(d.school.url ?? "")) ?? S.school.url };
     if (Core.STYLES[d.look?.core]) patch.core = d.look.core;
     if (Core.COLOURS[d.look?.colour]) patch.colour = d.look.colour;
@@ -1825,6 +1844,7 @@ function useSetup(packed) {
       if (url && name && !sitesNow().some((y) => norm(y.name) === norm(name)) && !sitesAdded.some((y) => norm(y.name) === norm(name))) sitesAdded.push({ name, url });
     }
     patch.sitesAdded = sitesAdded.slice(-60);
+    elevenOff = elevenWarned = false;
     saveSettings(patch);
     Core.set(S.core, S.colour);
     keepCopy();
@@ -1838,9 +1858,10 @@ function takePasted(raw) {
   const text = String(raw ?? "").trim();
   const setup = text.match(/#(?:setup|home)=([\w-]+)/)?.[1] ?? text.match(/^JARVIS-([\w-]{20,})$/)?.[1];
   if (setup) return useSetup(setup);
-  const kinds = [["groq", /\bgsk_[\w-]{20,}/], ["cerebras", /\bcsk-[\w-]{20,}/], ["eleven", /\bsk_[a-f0-9]{30,}/], ["gemini", /\b(AIza[\w-]{30,}|AQ\.[\w-]{20,})/]];
-  const got = kinds.filter(([id, re]) => { const k = text.match(re)?.[0]; if (k) KEYS[id] = k; return k; }).map(([id]) => ({ eleven: "ElevenLabs" })[id] ?? PROVIDERS[id].name);
+  const kinds = [["groq", /\bgsk_[\w-]{20,}/], ["cerebras", /\bcsk-[\w-]{20,}/], ["eleven", /\bsk_[a-f0-9]{30,}/], ["gemini", /\b(AIza[\w-]{30,}|AQ\.[\w-]{20,})/], ["fish", new RegExp(`^(?!${FISH_VOICE})[a-f0-9]{32}$`)]];
+  const got = kinds.filter(([id, re]) => { const k = text.match(re)?.[0]; if (k) KEYS[id] = k; return k; }).map(([id]) => ({ eleven: "ElevenLabs", fish: "Fish Audio" })[id] ?? PROVIDERS[id].name);
   if (!got.length) return null;
+  if (got.includes("Fish Audio")) saveSettings({ voice: fishVoice() });
   elevenOff = elevenWarned = false;
   LS.set("geminiModels", null);
   for (const k of Object.keys(resting)) delete resting[k];

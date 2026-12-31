@@ -806,11 +806,13 @@ for (const ev of ["pointerup", "touchend", "click", "keydown"]) addEventListener
 async function phoneVoiceFor(text) {
   for (let i = 0; i < 6 && "speechSynthesis" in window && !speechSynthesis.getVoices().length; i++) await new Promise((r) => setTimeout(r, 100));
   const ru = /[а-яё]/i.test(text); // an English voice stays silent when it's given Russian
-  if (S.voice === "default") return { voice: null, lang: ru ? "ru-RU" : undefined, rate: 1, pitch: 1 };
+  if (S.voice === "default") return { voice: null, lang: ru ? "ru-RU" : /^en/i.test(navigator.language) ? navigator.language : "en-US", rate: 1, pitch: 1 }; // never the phone's own language: a Spanish phone would read English with a Spanish voice
   const chosen = S.voice.startsWith("phone:") ? phoneVoices().find((x) => x.name === S.voice.slice(6)) : null;
   const voice = chosen && /^ru/i.test(chosen.lang) === ru ? chosen : bestPhoneVoice(ru ? "ru-RU" : "en-GB");
   return { voice, lang: ru ? "ru-RU" : "en-GB", rate: 1.02, pitch: 0.92 };
 }
+// Why his chosen voice isn't speaking: under the core, and in Settings if that is open.
+function tellVoice(why) { addLog(null, why); $("voice-check").textContent = why; }
 async function elevenSound(part) {
   const r = await fetch(`${TEST_URLS?.eleven ?? "https://api.elevenlabs.io"}/v1/text-to-speech/${S.voice.slice(7)}?output_format=mp3_44100_64`, {
     method: "POST", headers: { "Content-Type": "application/json", "xi-api-key": KEYS.eleven.trim() },
@@ -823,16 +825,19 @@ async function elevenSound(part) {
   }
   return URL.createObjectURL(await r.blob());
 }
-async function fishSound(part) {
+// Fish's free model, and its successor for when Fish switches this one off (in December 2026 that one often didn't answer yet).
+const FISH_MODELS = ["s2.1-pro-free", "s3-pro-free"];
+async function fishSound(part, model = LS.get("fishModel", FISH_MODELS[0])) {
   let r;
   try {
     r = await fetch(TEST_URLS?.fish ?? "https://api.fish.audio/v1/tts", {
-      method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${KEYS.fish.trim()}`, model: "s2.1-pro-free" },
-      body: JSON.stringify({ text: part, reference_id: S.voice.slice(5), format: "mp3", latency: "balanced", normalize: true }), signal: AbortSignal.timeout(12_000),
+      method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${KEYS.fish.trim()}`, model },
+      body: JSON.stringify({ text: part, reference_id: S.voice.slice(5), language: /[а-яё]/i.test(part) ? "ru" : "en", format: "mp3", latency: "balanced", normalize: true }), signal: AbortSignal.timeout(12_000),
     });
-  } catch (e) { throw Object.assign(new Error("reach"), { final: e.name !== "TimeoutError" && navigator.onLine }); }
+  } catch (e) { throw new Error(e.name === "TimeoutError" ? "slow" : "reach"); } // a hiccup: tried again, and again with the next reply
   if (!r.ok) {
     const why = await r.text().catch(() => ""), credits = r.status === 402 || /insufficient|credit|balance/i.test(why), key = r.status === 401 || r.status === 403;
+    if ([400, 404, 410, 422].includes(r.status) && model === FISH_MODELS[0] && /model/i.test(why) && !/reference/i.test(why)) { const u = await fishSound(part, FISH_MODELS[1]); LS.set("fishModel", FISH_MODELS[1]); return u; }
     throw Object.assign(new Error(credits ? "credits" : key ? "key" : String(r.status)), { final: credits || key });
   }
   return URL.createObjectURL(await r.blob());
@@ -896,7 +901,7 @@ async function speak(text, force = false, show = () => {}, only = false) {
   const failed = (e) => {
     if (eleven) {
       if (e.final) elevenOff = true;
-      if (!elevenWarned) { elevenWarned = true; addLog(null, e.message === "credits" ? `${from} ${fish ? "won't make speech on this account right now" : "has no free credits left this month"}, so I'm using the phone's voice.` : e.message === "key" ? `${from} didn't accept the key, so I'm using the phone's voice.` : e.message === "reach" ? `I can't reach ${from} from this phone, so I'm using the phone's voice.` : `${from} didn't answer, so I'm using the phone's voice.`); }
+      if (!elevenWarned) { elevenWarned = true; tellVoice(e.message === "credits" ? `${from} ${fish ? "won't make speech on this account right now" : "has no free credits left this month"}, so I'm using the phone's voice.` : e.message === "key" ? `${from} didn't accept the key, so I'm using the phone's voice.` : e.message === "reach" ? `I can't reach ${from} from this phone, so I'm using the phone's voice.` : `${from} didn't answer (error ${e.message}), so I'm using the phone's voice.`); }
     }
   };
   let how = await T.say(text, { ...how1, failed, ...(eleven ? { load: fish ? fishSound : elevenSound } : gemini && { load: geminiSound }) });
@@ -1114,7 +1119,8 @@ function persona() {
   const now = new Date();
   return [
     `You are J.A.R.V.I.S., a personal AI assistant with the calm, dry, polite manner of a British butler. Call the user "${S.name || "sir"}".`,
-    "Your words are read aloud: reply in plain spoken sentences, usually one to three short ones, with no lists, headings, markdown, links or emoji. Answer in the language the user wrote in.",
+    "Your words are read aloud: reply in plain spoken sentences, usually one to three short ones, with no lists, headings, markdown, links or emoji.",
+    `${S.lang === "ru-RU" ? "Always answer in Russian" : "Always answer in English, or in Russian if the user writes in Russian"}. Use another language only when the user asks for it in the newest message, for example for a translation.`,
     `It is ${now.toLocaleString("en-GB", { weekday: "long", day: "numeric", month: "long", year: "numeric", hour: "numeric", minute: "2-digit" })} for the user.${S.city ? ` The user lives in ${S.city}.` : ""}`,
     "You are running as an app on the user's phone. The app itself gives the weather, sets timers, and has buttons to call or text the user's saved contacts and open apps and websites, so if asked, tell them to just ask (for example \"set a timer for 5 minutes\", \"call Mum\", \"open YouTube\").",
     "You can't read their messages, email or calendar, and you can't control their computer from the phone: Jarvis on their PC does that.",
@@ -1722,7 +1728,7 @@ let typing = null;
 $("s-name").oninput = () => { clearTimeout(typing); typing = setTimeout(() => saveSettings({ name: $("s-name").value.trim().slice(0, 30) || "sir" }), 500); };
 $("s-city").oninput = () => { clearTimeout(typing); typing = setTimeout(() => saveSettings({ city: $("s-city").value.trim().slice(0, 60) }), 500); };
 $("s-brain").onchange = () => { saveSettings({ brain: $("s-brain").value }); updateLive(); };
-$("s-voice").onchange = () => saveSettings({ voice: $("s-voice").value });
+$("s-voice").onchange = () => { saveSettings({ voice: $("s-voice").value }); showCaps(); };
 $("s-lang").onchange = () => { saveSettings({ lang: $("s-lang").value }); tick(); };
 $("s-speak").onchange = () => saveSettings({ speak: $("s-speak").checked });
 $("s-wit").onchange = () => saveSettings({ wit: $("s-wit").checked });
@@ -1731,11 +1737,11 @@ $("s-auto").onchange = () => saveSettings({ auto: $("s-auto").checked });
 $("s-check").onclick = () => checkVoice();
 $("no-sound").onclick = () => { go("settings"); $("voice-check").scrollIntoView({ block: "center" }); checkVoice(); };
 $("asked-fix").onclick = () => { const i = $("ask-input"); i.value = $("asked-text").textContent; i.focus(); i.setSelectionRange(i.value.length, i.value.length); };
-$("s-preview").onclick = () => { takeKeys(); fillVoices(); speak(S.lang === "ru-RU" ? `К вашим услугам, ${S.name || "сэр"}.` : `At your service, ${S.name || "sir"}. All systems are online.`, true); };
+$("s-preview").onclick = () => { takeKeys(); fillVoices(); elevenOff = elevenWarned = false; $("voice-check").textContent = ""; speak(S.lang === "ru-RU" ? `К вашим услугам, ${S.name || "сэр"}.` : `At your service, ${S.name || "sir"}. All systems are online.`, true); };
 $("s-clear").onclick = () => { history = []; LS.set("history", []); $("log").replaceChildren(); $("card").hidden = true; $("home").classList.remove("compact"); caption(`At your service, ${S.name || "sir"}.`); $("s-msg").textContent = "Started a new conversation."; };
 $("s-forget").onclick = () => { for (const k of Object.keys(KEYS)) KEYS[k] = ""; saveKeys(); LS.set("setupSeen", { ...LS.get("setupSeen", {}), done: true }); if (location.hash) window.history.replaceState(null, "", location.pathname + location.search); applySettings(); updateLive(); $("s-msg").textContent = "Your keys are removed from this phone."; };
 function showCaps() {
-  $("caps").textContent = `Voice input: ${mic ? "on" : "not in this browser (use Chrome or Safari)"}. Brain: ${brainOrder().map((id) => PROVIDERS[id].name).join(" › ") || "no key yet"}.`;
+  $("caps").textContent = `Voice input: ${mic ? "on" : "not in this browser (use Chrome or Safari)"}. Brain: ${brainOrder().map((id) => PROVIDERS[id].name).join(" › ") || "no key yet"}. Voice: ${S.voice.startsWith("fish:") && ready("fish") ? "Jarvis, from Fish Audio" : S.voice.startsWith("eleven:") && ready("eleven") ? "ElevenLabs" : S.voice === "gemini" ? "Charon, from Gemini" : "this phone's own (add a Fish Audio key for the Jarvis voice)"}. Version 10.`;
 }
 
 // ---------------- Home Screen ----------------

@@ -36,14 +36,17 @@ button { cursor: pointer; }
 .dim { color: var(--dim); }
 [hidden] { display: none !important; }
 
-.app { position: fixed; inset: 0; display: grid; grid-template-rows: auto 1fr auto auto; padding-top: var(--top); }
+.app { position: fixed; inset: 0; display: flex; flex-direction: column; padding-top: var(--top); }
+.app > * { flex: none; }
+.app > .card { flex: 0 1 auto; min-height: 90px; } /* on a small screen the answer window gives way, not the core */
 header { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 12px 18px; border-bottom: 1px solid var(--line); }
 .brand { font-size: 15px; letter-spacing: 0.32em; white-space: nowrap; }
 .live { display: inline-flex; align-items: center; gap: 8px; padding: 6px 12px; border: 1px solid var(--line2); border-radius: 99px; font: 500 11px var(--mono); letter-spacing: 0.22em; color: var(--cyan2); background: rgba(10, 30, 60, 0.6); }
 .live i { width: 7px; height: 7px; border-radius: 50%; background: var(--cyan); box-shadow: 0 0 8px var(--cyan); }
 .live.off i { background: var(--warn); box-shadow: 0 0 8px var(--warn); }
 
-main { overflow-y: auto; overscroll-behavior: contain; padding: 10px 18px 18px; }
+.app > main { flex: 1 1 0; min-height: 110px; }
+main { overflow-y: auto; overscroll-behavior: contain; padding: 10px 18px calc(18px + var(--bottom)); }
 .clock { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
 .clock b { font: 200 44px/1 var(--mono); color: #9fb6bd; letter-spacing: 0.02em; }
 .clock span { font: 400 11px var(--mono); letter-spacing: 0.16em; color: var(--dim); text-transform: uppercase; text-align: right; }
@@ -61,7 +64,7 @@ main.compact .caption:empty { display: none; }
 .state.on { color: #041018; background: var(--cyan); box-shadow: 0 0 24px rgba(63, 208, 232, 0.6); }
 .hint { font: 400 10.5px var(--mono); letter-spacing: 0.2em; color: var(--dim); text-align: center; text-transform: uppercase; }
 
-/* The little window: opens by itself above the ask box with what you asked about. */
+/* The little window: opens by itself under the ask box with what you asked about. */
 .card { width: calc(100% - 24px); max-width: 560px; max-height: 50vh; max-height: 50dvh; margin: 0 auto 10px; padding: 0 16px 14px; overflow-y: auto; overscroll-behavior: contain; border: 1px solid var(--line2); border-radius: 26px; background: #071421; box-shadow: 0 10px 44px rgba(0, 0, 0, 0.7), 0 0 28px rgba(63, 208, 232, 0.2); animation: pop 0.35s cubic-bezier(0.2, 0.9, 0.3, 1.2); }
 .card-head { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 0 -16px 8px; padding: 6px 6px 6px 16px; background: #071421; border-bottom: 1px solid var(--line); }
 .card-head h3 { margin: 0 !important; }
@@ -77,7 +80,7 @@ main.win #core { font-size: clamp(9px, 2vh, 15px); }
 .card .x-look:has(.x-map) img { display: none; }
 .card .x-map { height: 18vh; margin-top: 0; }
 @media (max-width: 350px) { .live { letter-spacing: 0.08em; white-space: nowrap; } nav.dock button { font-size: 9.5px; letter-spacing: 0.06em; } }
-@keyframes pop { from { opacity: 0; transform: translateY(10px) scale(0.98); } to { opacity: 1; transform: none; } }
+@keyframes pop { from { opacity: 0; transform: translateY(-10px) scale(0.98); } to { opacity: 1; transform: none; } }
 .card h3 { margin: 0 0 8px; font: 500 12px var(--mono); letter-spacing: 0.3em; color: var(--cyan2); }
 .card p { margin: 0 0 10px; }
 .big { font: 300 56px/1.05 var(--mono); color: #eafcff; text-shadow: 0 0 20px rgba(63, 208, 232, 0.5); margin: 2px 0 8px; }
@@ -105,19 +108,19 @@ main.win #core { font-size: clamp(9px, 2vh, 15px); }
 .log .u::before { content: "› "; }
 .log .j { padding-left: 10px; border-left: 2px solid var(--cyan); font-size: 14.5px; }
 
-form.ask { display: flex; gap: 8px; padding: 10px 14px; border-top: 1px solid var(--line); background: rgba(3, 8, 16, 0.92); }
+form.ask { display: flex; gap: 8px; padding: 10px 14px; }
 form.ask input { flex: 1; height: 48px; padding: 0 20px; border-radius: 99px; border: 1px solid var(--line2); background: rgba(6, 18, 32, 0.9); font-size: 16px; }
 form.ask input::placeholder { color: #5f7c86; }
 .round { width: 48px; height: 48px; flex: none; border-radius: 50%; border: 1px solid var(--line2); background: rgba(63, 208, 232, 0.1); font-size: 20px; display: grid; place-items: center; }
 .round.hot { background: var(--cyan); color: #041018; box-shadow: 0 0 20px rgba(63, 208, 232, 0.7); animation: breathe 1.2s ease-in-out infinite; }
 @keyframes breathe { 50% { transform: scale(1.08); } }
 
-nav.dock { display: grid; grid-template-columns: repeat(5, 1fr); padding: 6px 4px calc(6px + var(--bottom)); border-top: 1px solid var(--line); background: rgba(3, 8, 16, 0.96); }
+nav.dock { display: grid; grid-template-columns: repeat(5, 1fr); padding: 4px; border-bottom: 1px solid var(--line); background: rgba(3, 8, 16, 0.6); }
 nav.dock button { min-height: 54px; border: 0; background: none; color: var(--dim); display: grid; place-items: center; gap: 2px; font: 500 10.5px var(--mono); letter-spacing: 0.14em; }
 nav.dock button b { font-size: 19px; font-weight: 400; line-height: 1; }
 nav.dock button[aria-current="true"] { color: var(--cyan); }
 
-.sheet { position: fixed; inset: 0 0 calc(67px + var(--bottom)) 0; z-index: 10; display: grid; grid-template-rows: auto auto 1fr; padding-top: var(--top); background: #050c17; animation: up 0.25s ease-out; }
+.sheet { position: fixed; inset: var(--tabs, 120px) 0 0 0; z-index: 10; display: grid; grid-template-rows: auto auto 1fr; padding-bottom: var(--bottom); background: #050c17; animation: up 0.25s ease-out; }
 @keyframes up { from { transform: translateY(24px); opacity: 0; } }
 .sheet-head { display: flex; align-items: center; justify-content: space-between; padding: 14px 18px; border-bottom: 1px solid var(--line); }
 .sheet-head h2 { margin: 0; font: 500 18px var(--font); letter-spacing: 0.3em; }
@@ -167,6 +170,29 @@ a.btn { display: inline-flex; align-items: center; color: var(--text); text-deco
     <button id="live" class="live off" type="button" title="Choose the brain"><i></i><span id="live-text">STARTING</span></button>
   </header>
 
+
+
+  <nav class="dock" aria-label="Pages">
+    <button type="button" data-go="home" aria-current="true"><b data-icon="jarvis"></b>JARVIS</button>
+    <button type="button" data-go="apps"><b data-icon="apps"></b>APPS</button>
+    <button type="button" data-go="sites"><b data-icon="sites"></b>SITES</button>
+    <button type="button" data-go="calls"><b data-icon="calls"></b>CALLS</button>
+    <button type="button" data-go="settings"><b data-icon="settings"></b>SETTINGS</button>
+  </nav>
+
+  <form id="ask" class="ask" autocomplete="off">
+    <button id="mic" class="round" type="button" aria-label="Speak" data-icon="voice" hidden></button>
+    <input id="ask-input" enterkeyhint="send" placeholder="Ask Jarvis anything…" aria-label="Ask Jarvis">
+    <button class="round" type="submit" aria-label="Send" data-icon="send"></button>
+  </form>
+
+  <section id="asked" class="asked" hidden>
+    <div><span id="asked-label">YOU ASKED</span><p id="asked-text"></p></div>
+    <button id="asked-fix" type="button">Edit</button>
+  </section>
+  <section id="card" class="card" aria-live="polite" hidden></section>
+
+
   <main id="home">
     <div class="clock"><b id="time">--:--</b><span id="date"></span></div>
     <div class="core-wrap">
@@ -181,26 +207,6 @@ a.btn { display: inline-flex; align-items: center; color: var(--text); text-deco
     </div>
     <div id="log" class="log" aria-live="polite"></div>
   </main>
-
-  <section id="asked" class="asked" hidden>
-    <div><span id="asked-label">YOU ASKED</span><p id="asked-text"></p></div>
-    <button id="asked-fix" type="button">Edit</button>
-  </section>
-  <section id="card" class="card" aria-live="polite" hidden></section>
-
-  <form id="ask" class="ask" autocomplete="off">
-    <button id="mic" class="round" type="button" aria-label="Speak" data-icon="voice" hidden></button>
-    <input id="ask-input" enterkeyhint="send" placeholder="Ask Jarvis anything…" aria-label="Ask Jarvis">
-    <button class="round" type="submit" aria-label="Send" data-icon="send"></button>
-  </form>
-
-  <nav class="dock" aria-label="Pages">
-    <button type="button" data-go="home" aria-current="true"><b data-icon="jarvis"></b>JARVIS</button>
-    <button type="button" data-go="apps"><b data-icon="apps"></b>APPS</button>
-    <button type="button" data-go="sites"><b data-icon="sites"></b>SITES</button>
-    <button type="button" data-go="calls"><b data-icon="calls"></b>CALLS</button>
-    <button type="button" data-go="settings"><b data-icon="settings"></b>SETTINGS</button>
-  </nav>
 </div>
 
 <section id="apps" class="sheet" hidden>
@@ -430,6 +436,12 @@ function draw(t) {
   ctx.beginPath(); ctx.arc(cx, cy, R * 1.62, 0, Math.PI * 2); ctx.stroke();
 }
 requestAnimationFrame(draw);
+
+// Pages open right under the tabs, whatever height those have on this phone.
+const tabsEnd = () => document.documentElement.style.setProperty("--tabs", `${Math.round(document.querySelector("nav.dock").getBoundingClientRect().bottom)}px`);
+new ResizeObserver(tabsEnd).observe(document.querySelector("nav.dock"));
+addEventListener("resize", tabsEnd);
+tabsEnd();
 
 const Rec = window.SpeechRecognition || window.webkitSpeechRecognition;
 const canRecord = !!(navigator.mediaDevices?.getUserMedia && (window.AudioContext || window.webkitAudioContext));
@@ -911,7 +923,8 @@ function gotSpeech(text) {
   if (S.auto) { $("ask-input").value = ""; byVoice = true; send(text); }
   else { $("ask-input").value = text; asked(text, "I HEARD"); }
 }
-const useRecorder = () => canRecord && (!Rec || LS.get("recorder", 0) > Date.now());
+// On an iPhone, speech recognition doesn't work from the Home Screen (it is there, but stays silent), so he records at once.
+const useRecorder = () => canRecord && (!Rec || (iPhone && standalone) || LS.get("recorder", 0) > Date.now());
 function startMic(followUp = false) {
   if (!mic || listening) return;
   stopSpeaking();
@@ -968,6 +981,7 @@ async function record(followUp = false) {
   try { stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } }); }
   catch (e) { finish(); return heardNothing(followUp, e.name === "NotFoundError" ? "No microphone found." : MIC_BLOCKED); }
   if (rec.done) { finish(); return heardNothing(true); }
+  ctx2.resume().catch(() => {}); // the iPhone allows it once the microphone is on
   listening = true;
   setMode("listening", followUp ? "Say a follow-up · or just wait" : undefined);
   if (!followUp) hearing(""); // while waiting for a follow-up, the last question stays on screen

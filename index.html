@@ -17,8 +17,8 @@
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&family=JetBrains+Mono:wght@300;400;500&display=swap" rel="stylesheet">
 <style>
 :root {
-  color-scheme: dark;
-  --bg: #03060d; --panel: rgba(8, 22, 38, 0.78); --line: rgba(63, 208, 232, 0.16); --line2: rgba(63, 208, 232, 0.4);
+  color-scheme: dark; --rgb: 63, 208, 232;
+  --bg: #03060d; --panel: rgba(8, 22, 38, 0.78); --line: rgba(var(--rgb), 0.16); --line2: rgba(var(--rgb), 0.4);
   --cyan: #3fd0e8; --cyan2: #8fe9f7; --text: #d8f3f8; --dim: #7f9aa3; --warn: #ffb84d;
   --font: "Inter", system-ui, sans-serif; --mono: "JetBrains Mono", ui-monospace, monospace;
   --top: env(safe-area-inset-top, 0px); --bottom: env(safe-area-inset-bottom, 0px);
@@ -39,54 +39,54 @@ button { cursor: pointer; }
 .app { position: fixed; inset: 0; display: flex; flex-direction: column; padding-top: var(--top); }
 .app > * { flex: none; }
 .app > .card { flex: 0 1 auto; min-height: 90px; } /* on a small screen the answer window gives way, not the core */
-header { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 12px 18px; border-bottom: 1px solid var(--line); }
+header { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 12px 18px 6px; }
 .brand { font-size: 15px; letter-spacing: 0.32em; white-space: nowrap; }
 .live { display: inline-flex; align-items: center; gap: 8px; padding: 6px 12px; border: 1px solid var(--line2); border-radius: 99px; font: 500 11px var(--mono); letter-spacing: 0.22em; color: var(--cyan2); background: rgba(10, 30, 60, 0.6); }
 .live i { width: 7px; height: 7px; border-radius: 50%; background: var(--cyan); box-shadow: 0 0 8px var(--cyan); }
 .live.off i { background: var(--warn); box-shadow: 0 0 8px var(--warn); }
 
-.app > main { flex: 1 1 0; min-height: 110px; }
-main { overflow-y: auto; overscroll-behavior: contain; padding: 10px 18px calc(18px + var(--bottom)); }
+.app > main { flex: 1 1 0; min-height: 148px; }
+main { overflow: hidden auto; overscroll-behavior: contain; padding: 10px 18px calc(18px + var(--bottom)); }
 .clock { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
 .clock b { font: 200 44px/1 var(--mono); color: #9fb6bd; letter-spacing: 0.02em; }
 .clock span { font: 400 11px var(--mono); letter-spacing: 0.16em; color: var(--dim); text-transform: uppercase; text-align: right; }
-.core-wrap { position: relative; width: min(78vw, 340px, 42vh); aspect-ratio: 1; margin: 4px auto 0; }
-main.compact .core-wrap { width: min(46vw, 210px, 26vh); }
+.core-wrap { position: relative; width: min(100%, 340px, 40vh); aspect-ratio: 1; }
+main.compact .core-wrap { width: min(100%, 210px, 26vh); }
 main.compact .clock b { font-size: 30px; }
 main.compact .caption:empty { display: none; }
 .core-wrap { transition: width 0.35s ease; }
-#orb { position: absolute; inset: 0; width: 100%; height: 100%; }
-#core { position: absolute; inset: 22%; border-radius: 50%; border: 0; background: transparent; font: 600 clamp(18px, 6vw, 26px) var(--font); letter-spacing: 0.18em; color: #eafcff; text-shadow: 0 0 18px rgba(63, 208, 232, 0.9); }
+#orb, #orb-gl { position: absolute; inset: -28%; width: 156%; height: 156%; pointer-events: none; }
+#core { position: absolute; inset: 22%; border-radius: 50%; border: 0; background: transparent; font: 600 clamp(18px, 6vw, 26px) var(--font); letter-spacing: 0.18em; color: #eafcff; text-shadow: 0 0 18px rgba(var(--rgb), 0.9); }
 .caption { min-height: 3em; margin: 6px auto 0; max-width: 34em; text-align: center; font-size: 17px; letter-spacing: 0.02em; }
 .caption.warn { color: var(--warn); }
 .state-row { display: flex; flex-direction: column; align-items: center; gap: 6px; margin-top: 8px; }
 .state { padding: 8px 26px; border: 1px solid var(--line2); border-radius: 99px; font: 500 13px var(--mono); letter-spacing: 0.4em; text-indent: 0.4em; background: rgba(6, 18, 32, 0.8); }
-.state.on { color: #041018; background: var(--cyan); box-shadow: 0 0 24px rgba(63, 208, 232, 0.6); }
+.state.on { color: #041018; background: var(--cyan); box-shadow: 0 0 24px rgba(var(--rgb), 0.6); }
 .hint { font: 400 10.5px var(--mono); letter-spacing: 0.2em; color: var(--dim); text-align: center; text-transform: uppercase; }
 
 /* The little window: opens by itself under the ask box with what you asked about. */
-.card { width: calc(100% - 24px); max-width: 560px; max-height: 50vh; max-height: 50dvh; margin: 0 auto 10px; padding: 0 16px 14px; overflow-y: auto; overscroll-behavior: contain; border: 1px solid var(--line2); border-radius: 26px; background: #071421; box-shadow: 0 10px 44px rgba(0, 0, 0, 0.7), 0 0 28px rgba(63, 208, 232, 0.2); animation: pop 0.35s cubic-bezier(0.2, 0.9, 0.3, 1.2); }
+.card { width: calc(100% - 24px); max-width: 560px; max-height: 50vh; max-height: 50dvh; margin: 0 auto 10px; padding: 0 16px 14px; overflow-y: auto; overscroll-behavior: contain; border: 1px solid var(--line2); border-radius: 26px; background: #071421; box-shadow: 0 10px 44px rgba(0, 0, 0, 0.7), 0 0 28px rgba(var(--rgb), 0.2); animation: pop 0.35s cubic-bezier(0.2, 0.9, 0.3, 1.2); }
 .card-head { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 0 -16px 8px; padding: 6px 6px 6px 16px; background: #071421; border-bottom: 1px solid var(--line); }
 .card-head h3 { margin: 0 !important; }
 .card-head button { width: 44px; height: 40px; border: 0; border-radius: 99px; background: none; color: var(--text); font-size: 17px; display: grid; place-items: center; }
 .card h3 { display: flex; align-items: center; gap: 10px; }
 .card h3 .x-icon { font-size: 15px; }
 main.win .clock { display: none; }
-main.win .core-wrap { width: min(40vw, 170px, 16.5vh); }
+main.win .core-wrap { width: min(100%, 170px, 16.5vh); }
 #core { display: grid; place-items: center; white-space: nowrap; padding: 0; }
 main.compact #core { inset: 5%; font-size: clamp(12px, 4vw, 17px); letter-spacing: 0.1em; }
 main.win #core { font-size: clamp(9px, 2vh, 15px); }
 .card .x-look img { max-height: 19vh; }
 .card .x-look:has(.x-map) img { display: none; }
 .card .x-map { height: 18vh; margin-top: 0; }
-@media (max-width: 350px) { .live { letter-spacing: 0.08em; white-space: nowrap; } nav.dock button { font-size: 9.5px; letter-spacing: 0.06em; } }
+@media (max-width: 350px) { .live { letter-spacing: 0.08em; white-space: nowrap; } }
 @keyframes pop { from { opacity: 0; transform: translateY(-10px) scale(0.98); } to { opacity: 1; transform: none; } }
 .card h3 { margin: 0 0 8px; font: 500 12px var(--mono); letter-spacing: 0.3em; color: var(--cyan2); }
 .card p { margin: 0 0 10px; }
-.big { font: 300 56px/1.05 var(--mono); color: #eafcff; text-shadow: 0 0 20px rgba(63, 208, 232, 0.5); margin: 2px 0 8px; }
+.big { font: 300 56px/1.05 var(--mono); color: #eafcff; text-shadow: 0 0 20px rgba(var(--rgb), 0.5); margin: 2px 0 8px; }
 .quote { margin: 0 0 10px; padding-left: 12px; border-left: 2px solid var(--cyan); font-style: italic; }
 .chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 6px; }
-.chip { display: inline-flex; align-items: center; min-height: 40px; padding: 8px 16px; border: 1px solid var(--line2); border-radius: 99px; background: rgba(63, 208, 232, 0.08); color: var(--text); text-decoration: none; font-size: 14.5px; }
+.chip { display: inline-flex; align-items: center; min-height: 40px; padding: 8px 16px; border: 1px solid var(--line2); border-radius: 99px; background: rgba(var(--rgb), 0.08); color: var(--text); text-decoration: none; font-size: 14.5px; }
 .chip.main { background: var(--cyan); color: #041018; border-color: var(--cyan); font-weight: 600; }
 .by { margin-top: 10px; padding-top: 8px; border-top: 1px solid var(--line); font: 400 11px var(--mono); color: var(--dim); }
 .sources { margin-top: 8px; font-size: 13px; }
@@ -94,13 +94,13 @@ main.win #core { font-size: clamp(9px, 2vh, 15px); }
 .timer-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 
 /* What Jarvis heard or was asked, always above the answer. */
-.asked { display: flex; align-items: center; gap: 10px; width: calc(100% - 24px); max-width: 560px; margin: 0 auto 8px; padding: 9px 8px 9px 18px; border: 1px solid var(--line2); border-radius: 22px; background: rgba(63, 208, 232, 0.08); }
+.asked { display: flex; align-items: center; gap: 10px; width: calc(100% - 24px); max-width: 560px; margin: 0 auto 8px; padding: 9px 8px 9px 18px; border: 1px solid var(--line2); border-radius: 22px; background: rgba(var(--rgb), 0.08); }
 .asked[hidden] { display: none; }
 .asked div { flex: 1; min-width: 0; }
 .asked span { font: 500 10px var(--mono); letter-spacing: 0.24em; color: var(--cyan2); }
 .asked p { margin: 2px 0 0; font-size: 16px; line-height: 1.3; max-height: 3.9em; overflow-y: auto; overflow-wrap: anywhere; }
 .asked button { min-height: 40px; padding: 0 14px; border: 0; border-radius: 99px; background: none; color: var(--cyan2); font-size: 14px; }
-.asked.hearing { border-color: var(--cyan); box-shadow: 0 0 18px rgba(63, 208, 232, 0.35); }
+.asked.hearing { border-color: var(--cyan); box-shadow: 0 0 18px rgba(var(--rgb), 0.35); }
 .asked.hearing button { visibility: hidden; }
 
 .log { margin: 18px auto 0; max-width: 560px; display: grid; gap: 8px; }
@@ -111,31 +111,54 @@ main.win #core { font-size: clamp(9px, 2vh, 15px); }
 form.ask { display: flex; gap: 8px; padding: 10px 14px; }
 form.ask input { flex: 1; height: 48px; padding: 0 20px; border-radius: 99px; border: 1px solid var(--line2); background: rgba(6, 18, 32, 0.9); font-size: 16px; }
 form.ask input::placeholder { color: #5f7c86; }
-.round { width: 48px; height: 48px; flex: none; border-radius: 50%; border: 1px solid var(--line2); background: rgba(63, 208, 232, 0.1); font-size: 20px; display: grid; place-items: center; }
-.round.hot { background: var(--cyan); color: #041018; box-shadow: 0 0 20px rgba(63, 208, 232, 0.7); animation: breathe 1.2s ease-in-out infinite; }
+.round { width: 48px; height: 48px; flex: none; border-radius: 50%; border: 1px solid var(--line2); background: rgba(var(--rgb), 0.1); font-size: 20px; display: grid; place-items: center; }
+.round.hot { background: var(--cyan); color: #041018; box-shadow: 0 0 20px rgba(var(--rgb), 0.7); animation: breathe 1.2s ease-in-out infinite; }
 @keyframes breathe { 50% { transform: scale(1.08); } }
 
-nav.dock { display: grid; grid-template-columns: repeat(5, 1fr); padding: 4px; border-bottom: 1px solid var(--line); background: rgba(3, 8, 16, 0.6); }
-nav.dock button { min-height: 54px; border: 0; background: none; color: var(--dim); display: grid; place-items: center; gap: 2px; font: 500 10.5px var(--mono); letter-spacing: 0.14em; }
-nav.dock button b { font-size: 19px; font-weight: 400; line-height: 1; }
-nav.dock button[aria-current="true"] { color: var(--cyan); }
+/* The core, with the pages as round buttons on both sides of it. */
+.stage { display: grid; grid-template-columns: 62px minmax(0, 1fr) 62px; grid-template-rows: repeat(3, 1fr); grid-auto-flow: column; align-items: center; justify-items: center; gap: 0 2px; margin: 8px -8px 0; }
+.stage .core-wrap { grid-column: 2; grid-row: 1 / 4; }
+.stage > button { position: relative; z-index: 1; display: grid; justify-items: center; gap: 6px; padding: 4px 0; border: 0; background: none; color: var(--text); }
+.stage > button:nth-of-type(-n + 3) { grid-column: 1; }
+.stage > button:nth-of-type(n + 4) { grid-column: 3; }
+.stage > button b { width: 50px; height: 50px; display: grid; place-items: center; border: 1px solid var(--line2); border-radius: 50%; background: radial-gradient(circle at 50% 35%, rgba(var(--rgb), 0.24), rgba(6, 18, 32, 0.92) 72%); color: var(--cyan2); font-size: 20px; box-shadow: 0 0 16px rgba(var(--rgb), 0.28), inset 0 0 12px rgba(var(--rgb), 0.12); transition: transform 0.15s; }
+.stage > button:active b { transform: scale(0.92); }
+.stage > button span { font: 500 9.5px var(--mono); letter-spacing: 0.12em; color: var(--dim); }
+main.win .stage > button { padding: 1px 0; }
+main.win .stage > button b { width: 38px; height: 38px; font-size: 16px; }
+main.win .stage > button span { display: none; }
 
-.sheet { position: fixed; inset: var(--tabs, 120px) 0 0 0; z-index: 10; display: grid; grid-template-rows: auto auto 1fr; padding-bottom: var(--bottom); background: #050c17; animation: up 0.25s ease-out; }
+.sheet { position: fixed; inset: var(--head, 54px) 0 0 0; z-index: 10; display: grid; grid-template-rows: auto auto 1fr; padding-bottom: var(--bottom); background: #050c17; animation: up 0.25s ease-out; }
 @keyframes up { from { transform: translateY(24px); opacity: 0; } }
-.sheet-head { display: flex; align-items: center; justify-content: space-between; padding: 14px 18px; border-bottom: 1px solid var(--line); }
+.sheet-head { display: flex; align-items: center; justify-content: space-between; padding: 14px 18px 8px; }
 .sheet-head h2 { margin: 0; font: 500 18px var(--font); letter-spacing: 0.3em; }
 .x { width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; border: 1px solid var(--line2); background: none; font-size: 18px; }
 .sheet-tools { padding: 12px 18px 0; }
 .sheet-body { overflow-y: auto; padding: 12px 18px 24px; }
+/* Choosing the core: only the lower half, so the change is seen at once. */
+#look { top: auto; height: min(47vh, 420px); border-radius: 28px 28px 0 0; box-shadow: 0 -10px 44px rgba(0, 0, 0, 0.7), 0 0 28px rgba(var(--rgb), 0.18); }
+.app.choosing form.ask, .app.choosing .asked, .app.choosing .card, .app.choosing .clock, .app.choosing .stage > button, .app.choosing .log { display: none !important; }
+.app.choosing .stage { grid-template-columns: 0 1fr 0; }
+.app.choosing .core-wrap { width: min(62vw, 34vh); }
+.app.choosing .caption, .app.choosing .state-row { visibility: hidden; }
+.looks { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.looks button { text-align: left; padding: 12px 16px; border: 1px solid var(--line); border-radius: 22px; background: rgba(var(--rgb), 0.05); }
+.looks b { display: block; font-weight: 500; }
+.looks small { display: block; margin-top: 2px; font-size: 12px; line-height: 1.35; color: var(--dim); }
+.hues { display: flex; flex-wrap: wrap; gap: 10px; margin: 14px 0; }
+.hues button { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 6px 16px 6px 8px; border: 1px solid var(--line); border-radius: 99px; background: none; font-size: 14px; }
+.hues i { width: 26px; height: 26px; border-radius: 50%; background: currentColor; box-shadow: 0 0 12px currentColor; }
+.hues button span { color: var(--text); }
+.looks button[aria-pressed="true"], .hues button[aria-pressed="true"] { border-color: var(--cyan); background: rgba(var(--rgb), 0.14); box-shadow: 0 0 16px rgba(var(--rgb), 0.22); }
 .sheet p.note { margin: 0 0 12px; font-size: 14px; color: var(--dim); }
 input.field, select.field { width: 100%; height: 48px; padding: 0 18px; border-radius: 99px; border: 1px solid var(--line2); background: rgba(6, 18, 32, 0.9); font-size: 16px; }
 .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 10px; }
 .tile { position: relative; display: grid; justify-items: center; gap: 8px; padding: 14px 6px 12px; border: 1px solid var(--line); border-radius: 22px; background: rgba(8, 22, 38, 0.6); color: var(--text); text-decoration: none; font-size: 13.5px; text-align: center; }
-.tile i { width: 48px; height: 48px; border-radius: 50%; border: 1px solid var(--line2); display: grid; place-items: center; font: 600 16px var(--font); font-style: normal; color: var(--cyan); box-shadow: inset 0 0 14px rgba(63, 208, 232, 0.15); }
+.tile i { width: 48px; height: 48px; border-radius: 50%; border: 1px solid var(--line2); display: grid; place-items: center; font: 600 16px var(--font); font-style: normal; color: var(--cyan); box-shadow: inset 0 0 14px rgba(var(--rgb), 0.15); }
 .tile .del { position: absolute; top: 4px; right: 4px; width: 30px; height: 30px; border-radius: 50%; border: 1px solid var(--warn); background: #1a1206; color: var(--warn); font-size: 14px; }
 h4 { margin: 18px 0 10px; font: 500 11px var(--mono); letter-spacing: 0.26em; color: var(--dim); }
 .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-.btn { min-height: 46px; padding: 0 20px; border-radius: 99px; border: 1px solid var(--line2); background: rgba(63, 208, 232, 0.08); font-size: 14.5px; }
+.btn { min-height: 46px; padding: 0 20px; border-radius: 99px; border: 1px solid var(--line2); background: rgba(var(--rgb), 0.08); font-size: 14.5px; }
 .btn.main { background: var(--cyan); color: #041018; border-color: var(--cyan); font-weight: 600; }
 .btns { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
 .contact { display: grid; gap: 8px; padding: 12px 0; border-bottom: 1px solid var(--line); }
@@ -158,7 +181,6 @@ label.set a, .note a { color: var(--cyan2); }
 .paste input { flex: 1; }
 .steps { margin: 0 0 12px; padding-left: 22px; font-size: 15px; line-height: 1.7; }
 .with-icon { display: flex; align-items: center; justify-content: center; gap: 10px; }
-@media (max-width: 390px) { nav.dock button { font-size: 9.5px; letter-spacing: 0.06em; } }
 a.btn { display: inline-flex; align-items: center; color: var(--text); text-decoration: none; }
 .saved { white-space: pre-wrap; padding: 14px 18px; border: 1px solid var(--line); border-radius: 20px; font-size: 14.5px; }
 </style>
@@ -172,13 +194,6 @@ a.btn { display: inline-flex; align-items: center; color: var(--text); text-deco
 
 
 
-  <nav class="dock" aria-label="Pages">
-    <button type="button" data-go="home" aria-current="true"><b data-icon="jarvis"></b>JARVIS</button>
-    <button type="button" data-go="apps"><b data-icon="apps"></b>APPS</button>
-    <button type="button" data-go="sites"><b data-icon="sites"></b>SITES</button>
-    <button type="button" data-go="calls"><b data-icon="calls"></b>CALLS</button>
-    <button type="button" data-go="settings"><b data-icon="settings"></b>SETTINGS</button>
-  </nav>
 
   <form id="ask" class="ask" autocomplete="off">
     <button id="mic" class="round" type="button" aria-label="Speak" data-icon="voice" hidden></button>
@@ -195,10 +210,19 @@ a.btn { display: inline-flex; align-items: center; color: var(--text); text-deco
 
   <main id="home">
     <div class="clock"><b id="time">--:--</b><span id="date"></span></div>
-    <div class="core-wrap">
-      <canvas id="orb" aria-hidden="true"></canvas>
-      <button id="core" type="button" aria-label="Talk to Jarvis">J.A.R.V.I.S.</button>
-    </div>
+    <nav class="stage" aria-label="Pages">
+      <button type="button" data-go="apps"><b data-icon="apps"></b><span>APPS</span></button>
+      <button type="button" data-go="sites"><b data-icon="sites"></b><span>SITES</span></button>
+      <button type="button" data-go="calls"><b data-icon="calls"></b><span>CALLS</span></button>
+      <div class="core-wrap">
+        <canvas id="orb-gl" aria-hidden="true" hidden></canvas>
+        <canvas id="orb" aria-hidden="true"></canvas>
+        <button id="core" type="button" aria-label="Talk to Jarvis">J.A.R.V.I.S.</button>
+      </div>
+      <button type="button" data-go="school"><b data-icon="school"></b><span>SCHOOL</span></button>
+      <button type="button" data-go="look"><b data-icon="jarvis"></b><span>CORE</span></button>
+      <button type="button" data-go="settings"><b data-icon="settings"></b><span>SETTINGS</span></button>
+    </nav>
     <div id="caption" class="caption">At your service, sir.</div>
     <div class="state-row">
       <div id="state" class="state">◆ STANDBY</div>
@@ -225,6 +249,16 @@ a.btn { display: inline-flex; align-items: center; color: var(--text); text-deco
     <form id="site-form" class="row2"><input id="site-name" class="field" placeholder="Name, e.g. Ozon"><input id="site-url" class="field" placeholder="Address, e.g. ozon.ru" inputmode="url"></form>
     <div class="btns"><button id="site-add" class="btn main" type="button">Add</button><button id="site-edit" class="btn" type="button">Remove sites…</button><button id="site-reset" class="btn" type="button">Reset to the usual sites</button></div>
     <div id="site-msg" class="msg"></div>
+  </div>
+</section>
+
+<section id="look" class="sheet" hidden>
+  <div class="sheet-head"><h2>CORE</h2><button class="x" type="button" data-go="home" aria-label="Close" data-icon="close"></button></div>
+  <div></div>
+  <div class="sheet-body">
+    <div id="hues" class="hues" role="group" aria-label="Colour"></div>
+    <div id="looks" class="looks" role="group" aria-label="Style"></div>
+    <div class="btns" style="margin-top:14px"><button id="look-try" class="btn" type="button">Show me it speaking</button></div>
   </div>
 </section>
 
@@ -305,6 +339,7 @@ a.btn { display: inline-flex; align-items: center; color: var(--text); text-deco
 <script src="extras.js"></script>
 <script src="facts.js"></script>
 <script src="talk.js"></script>
+<script src="core.js"></script>
 <script>
 const X = window.JarvisExtras; // pictures, maps, forecast and remarks
 {
@@ -325,24 +360,62 @@ const iPhone = /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Macintosh/.test
 const cap = (s) => String(s).replace(/^./, (c) => c.toUpperCase());
 
 // ---------------- Settings and saved things (all on this phone) ----------------
-const DEFAULTS = { name: "sir", city: "", voice: "auto", lang: "en-GB", speak: true, follow: true, auto: true, wit: true, brain: "fastest", sitesAdded: [], sitesHidden: [], school: { child: "", url: "" } };
+const DEFAULTS = { name: "sir", city: "", voice: "auto", lang: "en-GB", speak: true, follow: true, auto: true, wit: true, brain: "fastest", core: "neural", colour: "cyan", sitesAdded: [], sitesHidden: [], school: { child: "", url: "" } };
 const S = { ...DEFAULTS, ...LS.get("settings", {}) };
 const KEYS = { groq: "", gemini: "", cerebras: "", eleven: "", ...LS.get("keys", {}) };
 let contacts = LS.get("contacts", []);
 const saveSettings = (patch) => { Object.assign(S, patch); LS.set("settings", S); };
 const saveKeys = () => { LS.set("keys", KEYS); keepCopy(); };
-// Asks the phone not to clear Jarvis's saved things when it tidies up, and keeps a second copy, which
-// some phones share between the browser and the Home Screen app.
+// Asks the phone not to clear Jarvis's saved things when it tidies up, and keeps two more copies: one in this
+// browser's cache, and one in the box below, which an iPhone copies into the Home Screen app.
 const KEEP = ["jarvis-keep", "./kept-setup"];
 function keepCopy() {
   try { navigator.storage?.persist?.().catch(() => {}); } catch {}
-  if (!("caches" in window)) return;
   const any = Object.values(KEYS).some((k) => k?.trim());
+  keepBox(any ? packSetup() : "").catch(() => {});
+  if (!("caches" in window)) return;
   caches.open(KEEP[0]).then((c) => (any ? c.put(KEEP[1], new Response(packSetup())) : c.delete(KEEP[1]))).catch(() => {});
+}
+// "Add to Home Screen" on an iPhone starts with empty storage, except for cookies. Cookies are normally sent to the
+// website, and keys must never be. So they're tied to a page, "kept/box", that the website never sees: Jarvis's own
+// helper (sw.js) answers it inside the phone. It's only opened when that helper has said that it does.
+let boxFrame = null;
+async function openBox() {
+  const sw = navigator.serviceWorker;
+  if (!sw || !isSecureContext) throw new Error("no helper");
+  if (boxFrame) return boxFrame;
+  const answers = () => new Promise((go) => {
+    if (!sw.controller) return go(false);
+    const ch = new MessageChannel(), t = setTimeout(() => go(false), 1500);
+    ch.port1.onmessage = (e) => { clearTimeout(t); go(e.data === "box is private"); };
+    sw.controller.postMessage("box?", [ch.port2]);
+  });
+  for (let i = 0; !(await answers()); i++) {
+    if (i === 20) throw new Error("no helper");
+    await new Promise((go) => { const t = setTimeout(go, 500); sw.addEventListener("controllerchange", () => { clearTimeout(t); go(); }, { once: true }); });
+  }
+  if (boxFrame) return boxFrame;
+  const f = el("iframe", { hidden: true, src: "kept/box", title: "" });
+  await new Promise((go, no) => { f.onload = go; f.onerror = no; document.body.append(f); });
+  if (f.contentDocument?.title !== "box") { f.remove(); throw new Error("not the box"); }
+  return (boxFrame = f);
+}
+const BOX_PATH = new URL("kept/", location.href.replace(/[?#].*$/, "")).pathname;
+async function keepBox(text) {
+  const d = (await openBox()).contentDocument, tail = `; path=${BOX_PATH}; samesite=strict${location.protocol === "https:" ? "; secure" : ""}`;
+  const bits = text.match(/.{1,3000}/g) ?? [], old = (d.cookie.match(/jk\d+=/g) ?? []).length;
+  if (bits.length > 8) return; // far more contacts than fit: the other copies still have everything
+  bits.forEach((x, i) => (d.cookie = `jk${i}=${x}; max-age=34560000${tail}`));
+  for (let i = bits.length; i < old; i++) d.cookie = `jk${i}=; max-age=0${tail}`;
+}
+async function readBox() {
+  const all = Object.fromEntries((await openBox()).contentDocument.cookie.split(/;\s*/).map((x) => x.split("=")));
+  let t = ""; for (let i = 0; all[`jk${i}`]; i++) t += all[`jk${i}`];
+  return t;
 }
 // Everything another copy of Jarvis needs, in the same form as the PC's "Send to my phone" link.
 function packSetup() {
-  const d = { v: 1, keys: Object.fromEntries(Object.entries(KEYS).filter(([, v]) => v?.trim())), name: S.name, city: S.city, brain: S.brain, voice: S.voice, contacts: contacts.map(({ name, phone }) => ({ name, phone })), sites: S.sitesAdded, school: S.school };
+  const d = { v: 1, keys: Object.fromEntries(Object.entries(KEYS).filter(([, v]) => v?.trim())), name: S.name, city: S.city, brain: S.brain, voice: S.voice, contacts: contacts.map(({ name, phone }) => ({ name, phone })), sites: S.sitesAdded, school: S.school, look: { core: S.core, colour: S.colour } };
   return btoa(String.fromCharCode(...new TextEncoder().encode(JSON.stringify(d)))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 }
 const saveContacts = () => LS.set("contacts", contacts);
@@ -388,66 +461,22 @@ tick();
 
 // ---------------- The core ----------------
 let mode = "standby";
-const orb = $("orb"), ctx = orb.getContext("2d");
-const N = 1100, pts = [];
-for (let i = 0; i < N; i++) {
-  const y = 1 - (i / (N - 1)) * 2, r = Math.sqrt(1 - y * y), a = i * 2.399963;
-  pts.push([Math.cos(a) * r, y, Math.sin(a) * r, Math.random()]);
-}
-let rot = 0, energy = 0, W = 0, H = 0;
-const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
-function size() { W = orb.clientWidth; H = orb.clientHeight; }
-// Changing a canvas's size wipes it, so it's only done right before drawing the next frame: no blinking.
-function fit() {
-  const dpr = Math.min(devicePixelRatio || 1, 2), w = Math.round(W * dpr), h = Math.round(H * dpr);
-  if (orb.width !== w || orb.height !== h) { orb.width = w; orb.height = h; }
-  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-}
-const ro = new ResizeObserver(size);
-ro.observe(orb);
-function draw(t) {
-  requestAnimationFrame(draw);
-  if (document.hidden || !W) return;
-  fit();
-  const target = { standby: 0.15, listening: 0.9, thinking: 0.55, speaking: 0.7 }[mode];
-  energy += (target - energy) * 0.06;
-  rot += still ? 0.0006 : 0.003 + energy * (mode === "thinking" ? 0.02 : 0.006);
-  const cx = W / 2, cy = H / 2, R = W * 0.3 * (1 + energy * 0.06 + (mode === "speaking" ? Math.sin(t / 90) * 0.025 : 0));
-  ctx.clearRect(0, 0, W, H);
-  const g = ctx.createRadialGradient(cx, cy, R * 0.2, cx, cy, R * 1.6);
-  g.addColorStop(0, `rgba(63,208,232,${0.16 + energy * 0.14})`); g.addColorStop(1, "rgba(63,208,232,0)");
-  ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
-  const cr = Math.cos(rot), sr = Math.sin(rot), tt = t / 1000;
-  for (const [x0, y0, z0, s] of pts) {
-    const wob = 1 + 0.08 * Math.sin(x0 * 3 + tt * 1.3 + s) * Math.cos(y0 * 4 + tt) + energy * 0.06 * Math.sin(tt * 6 + s * 9);
-    const x = (x0 * cr - z0 * sr) * wob, z = (x0 * sr + z0 * cr) * wob, y = y0 * wob;
-    const depth = (z + 1.2) / 2.2;
-    ctx.fillStyle = `rgba(${120 + depth * 100 | 0},${220 + depth * 35 | 0},255,${0.15 + depth * 0.75})`;
-    const sz = 0.6 + depth * 1.4;
-    ctx.fillRect(cx + x * R - sz / 2, cy + y * R - sz / 2, sz, sz);
-  }
-  ctx.lineWidth = 2; ctx.strokeStyle = `rgba(63,208,232,${0.5 + energy * 0.4})`;
-  for (const [rad, len, sp] of [[1.32, 1.4, 1], [1.45, 0.8, -0.6]]) {
-    const a0 = tt * sp * (0.4 + energy) + (sp > 0 ? 0 : 2);
-    ctx.beginPath(); ctx.arc(cx, cy, R * rad, a0, a0 + len); ctx.stroke();
-    ctx.beginPath(); ctx.arc(cx, cy, R * rad, a0 + Math.PI, a0 + Math.PI + len * 0.6); ctx.stroke();
-  }
-  ctx.lineWidth = 1; ctx.strokeStyle = "rgba(63,208,232,0.18)";
-  ctx.beginPath(); ctx.arc(cx, cy, R * 1.62, 0, Math.PI * 2); ctx.stroke();
-}
-requestAnimationFrame(draw);
+const Core = window.JarvisCore; // core.js
+Core.start($("orb-gl"), $("orb"));
+Core.set(S.core, S.colour);
 
-// Pages open right under the tabs, whatever height those have on this phone.
-const tabsEnd = () => document.documentElement.style.setProperty("--tabs", `${Math.round(document.querySelector("nav.dock").getBoundingClientRect().bottom)}px`);
-new ResizeObserver(tabsEnd).observe(document.querySelector("nav.dock"));
-addEventListener("resize", tabsEnd);
-tabsEnd();
+// Pages open right under the title, whatever height that has on this phone.
+const headEnd = () => document.documentElement.style.setProperty("--head", `${Math.round(document.querySelector("header").getBoundingClientRect().bottom)}px`);
+new ResizeObserver(headEnd).observe(document.querySelector("header"));
+addEventListener("resize", headEnd);
+headEnd();
 
 const Rec = window.SpeechRecognition || window.webkitSpeechRecognition;
 const canRecord = !!(navigator.mediaDevices?.getUserMedia && (window.AudioContext || window.webkitAudioContext));
 const mic = !!Rec || canRecord;
 function setMode(m, hint) {
   mode = m;
+  Core.mode(m);
   $("state").textContent = { standby: "◆ STANDBY", listening: "◆ LISTENING", thinking: "◆ THINKING", speaking: "◆ SPEAKING" }[m];
   $("state").classList.toggle("on", m !== "standby");
   $("hint").textContent = hint ?? { standby: mic ? "Tap the core to talk" : "Type below to talk", listening: "Speak now · tap again to stop", thinking: "Tap the core to cancel", speaking: "Tap the core to stop" }[m];
@@ -1314,7 +1343,7 @@ async function quick(raw) {
   if (open && open[1].split(" ").length <= 4) {
     const x = findIn(APPS, open[1]) ?? findIn(sitesNow(), open[1]);
     if (x) return { reply: `Tap to open ${x.name}, ${sir}.`, topic: "open", card: [[`Open ${x.name}`, x.url]] };
-    const page = { app: "apps", apps: "apps", site: "sites", sites: "sites", websites: "sites", calls: "calls", contacts: "calls", settings: "settings", school: "school", homework: "school" }[open[1]];
+    const page = { app: "apps", apps: "apps", site: "sites", sites: "sites", websites: "sites", calls: "calls", contacts: "calls", settings: "settings", school: "school", homework: "school", core: "look", orb: "look", colour: "look", colours: "look", color: "look", colors: "look" }[open[1]];
     if (page) { go(page); return { reply: `Here you are, ${sir}.`, silent: true }; }
   }
   return null;
@@ -1432,10 +1461,17 @@ function updateLive() {
 $("live").onclick = () => { go("settings"); $("brain-h").scrollIntoView({ block: "start" }); };
 
 // ---------------- Pages ----------------
-const PAGES = ["apps", "sites", "calls", "settings", "school"];
+const PAGES = ["apps", "sites", "calls", "settings", "school", "look"];
+function drawLook() {
+  const pickOne = (patch) => { saveSettings(patch); Core.set(S.core, S.colour); keepCopy(); drawLook(); };
+  $("hues").replaceChildren(...Object.entries(Core.COLOURS).map(([id, [name, hex]]) => el("button", { type: "button", style: `color:${hex}`, ariaPressed: String(S.colour === id), onclick: () => pickOne({ colour: id }) }, el("i"), el("span", { textContent: name }))));
+  $("looks").replaceChildren(...Object.entries(Core.STYLES).map(([id, [name, about]]) => el("button", { type: "button", ariaPressed: String(S.core === id), onclick: () => pickOne({ core: id }) }, el("b", { textContent: name }), el("small", { textContent: about }))));
+}
+$("look-try").onclick = () => speak(`This is my ${Core.STYLES[S.core][0].toLowerCase()}, ${S.name || "sir"}. I think it suits me.`, true);
 function go(page) {
   for (const p of PAGES) $(p).hidden = p !== page;
-  for (const b of document.querySelectorAll("nav.dock button")) b.setAttribute("aria-current", String(b.dataset.go === page));
+  document.querySelector(".app").classList.toggle("choosing", page === "look");
+  if (page === "look") drawLook();
   if (page === "apps") drawApps();
   if (page === "school") drawSchool();
   if (page === "sites") drawSites();
@@ -1678,7 +1714,7 @@ $("no-sound").onclick = () => { go("settings"); $("voice-check").scrollIntoView(
 $("asked-fix").onclick = () => { const i = $("ask-input"); i.value = $("asked-text").textContent; i.focus(); i.setSelectionRange(i.value.length, i.value.length); };
 $("s-preview").onclick = () => { takeKeys(); fillVoices(); speak(S.lang === "ru-RU" ? `К вашим услугам, ${S.name || "сэр"}.` : `At your service, ${S.name || "sir"}. All systems are online.`, true); };
 $("s-clear").onclick = () => { history = []; LS.set("history", []); $("log").replaceChildren(); $("card").hidden = true; $("home").classList.remove("compact"); caption(`At your service, ${S.name || "sir"}.`); $("s-msg").textContent = "Started a new conversation."; };
-$("s-forget").onclick = () => { for (const k of Object.keys(KEYS)) KEYS[k] = ""; saveKeys(); applySettings(); updateLive(); $("s-msg").textContent = "Your keys are removed from this phone."; };
+$("s-forget").onclick = () => { for (const k of Object.keys(KEYS)) KEYS[k] = ""; saveKeys(); LS.set("setupSeen", { ...LS.get("setupSeen", {}), done: true }); if (location.hash) window.history.replaceState(null, "", location.pathname + location.search); applySettings(); updateLive(); $("s-msg").textContent = "Your keys are removed from this phone."; };
 function showCaps() {
   $("caps").textContent = `Voice input: ${mic ? "on" : "not in this browser (use Chrome or Safari)"}. Brain: ${brainOrder().map((id) => PROVIDERS[id].name).join(" › ") || "no key yet"}.`;
 }
@@ -1698,8 +1734,9 @@ function closeHome() {
 function homeSteps() {
   go("home");
   if (iPhone) {
+    if (brainOrder().length) navigator.clipboard?.writeText(`JARVIS-${packSetup()}`).catch(() => {});
     if (brainOrder().length) { manifest.remove(); window.history.replaceState(null, "", `#home=${packSetup()}`); } // without the manifest, the iPhone saves this exact address
-    openCard([cardHead("◆ HOME SCREEN"), el("ol", { className: "steps" }, el("li", { textContent: "Tap the Share button (a square with an arrow)." }), el("li", { textContent: "Choose Add to Home Screen, then Add." }), el("li", { textContent: "Open Jarvis from the Home Screen: your keys are already there." })), el("p", { className: "dim", textContent: "Do it while this window is open. If the new Jarvis still asks for a key, use Copy my setup in Settings, then Paste there." })]);
+    openCard([cardHead("◆ HOME SCREEN"), el("ol", { className: "steps" }, el("li", { textContent: "Tap the Share button (a square with an arrow)." }), el("li", { textContent: "Choose Add to Home Screen, then Add." }), el("li", { textContent: "Open Jarvis from the Home Screen: your keys are already there." })), el("p", { className: "dim", textContent: "Already have a Jarvis icon without keys? Delete that icon first. If the new one still asks for a key, just press Paste there: your setup is copied." })]);
     setTimeout(closeHome, 180_000);
   } else openCard([cardHead("◆ HOME SCREEN"), el("ol", { className: "steps" }, el("li", { textContent: "Open your browser's menu (three dots)." }), el("li", { textContent: "Choose Add to Home screen, then Install." }), el("li", { textContent: "Open Jarvis from the Home screen." })), el("p", { className: "dim", textContent: "If the new Jarvis asks for a key, use Copy my setup in Settings here, then Paste there." })]);
 }
@@ -1711,7 +1748,7 @@ $("install").onclick = async () => {
   installEvent = null;
 };
 addEventListener("appinstalled", () => ($("install").hidden = true));
-if ("serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("sw.js").catch(() => {});
+if ("serviceWorker" in navigator && isSecureContext) navigator.serviceWorker.register("sw.js").catch(() => {});
 
 // ---------------- Wiring ----------------
 $("ask").onsubmit = (e) => {
@@ -1734,7 +1771,20 @@ $("mic").onclick = () => (listening ? stopMic() : startMic());
 function takeFromPc() {
   const m = location.hash.match(/^#(setup|home)=([\w-]+)$/);
   if (!m) return null;
-  window.history.replaceState(null, "", location.pathname + location.search);
+  const clean = () => location.hash.startsWith("#setup=") || m[1] === "home" ? window.history.replaceState(null, "", location.pathname + location.search) : null;
+  // The PC's link may open inside another app first (Telegram): there it stays in the address for half an hour, so
+  // "Open in Safari" and a refresh still have the keys. It's taken in once.
+  if (m[1] === "setup" && iPhone && !standalone) {
+    const mark = m[2].length + m[2].slice(-24), seen = LS.get("setupSeen", {}), age = seen.mark === mark ? Date.now() - seen.at : 0;
+    if (seen.mark === mark) {
+      if (age > 1800_000 || seen.done) clean(); else setTimeout(clean, 1800_000 - age);
+      return brainOrder().length || seen.done ? null : useSetup(m[2]);
+    }
+    LS.set("setupSeen", { mark, at: Date.now() });
+    setTimeout(clean, 1800_000);
+    return useSetup(m[2]) + " To put me on your Home Screen, open this page in Safari, tap Share, then Add to Home Screen.";
+  }
+  clean();
   // The iPhone Home Screen copy carries its setup in its own address and shows it at every start: take it once.
   if (m[1] === "home") {
     const mark = m[2].length + m[2].slice(-24);
@@ -1757,8 +1807,10 @@ function useSetup(packed) {
     if (d.name) patch.name = String(d.name).slice(0, 30);
     if (d.city) patch.city = String(d.city).slice(0, 60);
     if (["fastest", "gemini", "groq", "cerebras"].includes(d.brain)) patch.brain = d.brain;
-    if (typeof d.voice === "string" && /^(eleven:[A-Za-z0-9]{10,40}|auto|phone:.{1,80})$/.test(d.voice)) patch.voice = d.voice;
+    if (typeof d.voice === "string" && /^(eleven:[A-Za-z0-9]{10,40}|auto|default|gemini|phone:.{1,80})$/.test(d.voice)) patch.voice = d.voice;
     if (d.school && typeof d.school === "object") patch.school = { child: String(d.school.child ?? S.school.child).slice(0, 30), url: cleanUrl(String(d.school.url ?? "")) ?? S.school.url };
+    if (Core.STYLES[d.look?.core]) patch.core = d.look.core;
+    if (Core.COLOURS[d.look?.colour]) patch.colour = d.look.colour;
     let added = 0;
     for (const c of Array.isArray(d.contacts) ? d.contacts.slice(0, 200) : []) {
       const name = String(c?.name ?? "").trim().slice(0, 40), phone = String(c?.phone ?? "").trim().slice(0, 24);
@@ -1774,6 +1826,8 @@ function useSetup(packed) {
     }
     patch.sitesAdded = sitesAdded.slice(-60);
     saveSettings(patch);
+    Core.set(S.core, S.colour);
+    keepCopy();
     return `Done, ${S.name || "sir"}. I've copied ${keys ? `${keys} key${keys === 1 ? "" : "s"}` : "no keys (there were none to copy)"}${added ? `, ${added} contact${added === 1 ? "" : "s"}` : ""} and your settings. They're saved on this phone now.`;
   } catch {
     return "That setup didn't work. Copy it again and paste the whole thing.";
@@ -1824,13 +1878,19 @@ updateLive();
 setMode("standby");
 if (fromPc) showCard("", fromPc, { topic: brainOrder().length ? "answer" : "nokey" });
 else if (!brainOrder().length) (async () => {
-  // Some phones share this copy between the browser and the Home Screen app.
-  const kept = "caches" in window ? await caches.open(KEEP[0]).then((c) => c.match(KEEP[1])).then((r) => r?.text()).catch(() => null) : null;
-  if (kept && !brainOrder().length) { useSetup(kept); if (brainOrder().length) { applySettings(); updateLive(); return; } }
-  if (!busy && $("card").hidden) showCard("", KEY_HELP(), { topic: "nokey" });
+  // The first start from the Home Screen: fetch the keys that came along. Meanwhile, no "get a key".
+  const help = !standalone;
+  if (help) showCard("", KEY_HELP(), { topic: "nokey" });
+  if (standalone && !LS.get("keys", null)) caption("One moment, I'm fetching your keys…");
+  const cached = "caches" in window ? await caches.open(KEEP[0]).then((c) => c.match(KEEP[1])).then((r) => r?.text()).catch(() => null) : null;
+  const kept = cached || (LS.get("keys", null) ? null : await Promise.race([readBox().catch(() => null), new Promise((go) => setTimeout(go, 12_000))]));
+  if (kept && !brainOrder().length) { useSetup(kept); if (help) closeCard(); }
+  if (!busy) caption(`At your service, ${S.name || "sir"}.`);
+  if (brainOrder().length) { applySettings(); updateLive(); return; }
+  if (!help && !busy && $("card").hidden) showCard("", KEY_HELP(), { topic: "nokey" });
 })();
 else keepCopy();
-caption(`At your service, ${S.name || "sir"}.`);
+if (!/fetching/.test($("caption").textContent)) caption(`At your service, ${S.name || "sir"}.`);
 }
 </script>
 </body>

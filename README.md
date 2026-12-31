@@ -11,3 +11,5 @@ A personal voice assistant that runs in your phone's browser. It doesn't need a 
 - Your keys, contacts, sites and settings are saved only on your phone. Nothing is sent anywhere except straight to the services you use.
 
 Jarvis on your PC (the desktop app) is separate and still opens apps on your computer.
+
+The orb (`vendor/neural-orb.js`) comes from [Open Ultron](https://github.com/codeWithNitish01/OpenUltron) by Nitish, which builds on [OpenJarvis](https://github.com/open-jarvis/OpenJarvis). Apache License 2.0: see `vendor/neural-orb.LICENSE.txt`.

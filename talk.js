@@ -35,6 +35,7 @@
   const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   let turn = 0; // goes up with every new answer or stop, so an old answer can't carry on talking
   const keep = new Set(); // browsers sometimes drop a sentence nobody holds on to, and never say it finished
+  let cutAt = -Infinity; // when speech was last cancelled
   const synth = () => ("speechSynthesis" in window ? window.speechSynthesis : null);
 
   function one(text, { voice, lang, rate, pitch }) {
@@ -58,12 +59,15 @@
   async function builtIn(list, opts, mine) {
     const s = synth();
     if (!s) return "silent";
-    if (s.speaking || s.pending) { s.cancel(); await wait(80); } // speaking right after a cancel is dropped by some phones
+    if (s.speaking || s.pending) { s.cancel(); cutAt = performance.now(); }
+    // Speaking right after a cancel is dropped by some phones, also when a new question did the cancelling.
+    const gap = 80 - (performance.now() - cutAt);
+    if (gap > 0) await wait(gap);
     for (let i = 0; i < list.length; i++) {
       if (turn !== mine) return "stopped";
       let how = await one(list[i], opts);
       if (turn !== mine) return "stopped";
-      if (how === "silent" || how === "stopped") { s.cancel(); await wait(150); if (turn !== mine) return "stopped"; how = await one(list[i], how === "silent" ? { ...opts, voice: null } : opts); if (how === "ok") opts = { ...opts, voice: null }; } // that voice may not be downloaded on this phone
+      if (how === "silent" || how === "stopped") { s.cancel(); cutAt = performance.now(); await wait(150); if (turn !== mine) return "stopped"; how = await one(list[i], how === "silent" ? { ...opts, voice: null } : opts); if (how === "ok") opts = { ...opts, voice: null }; } // that voice may not be downloaded on this phone
       if (turn !== mine) return "stopped";
       if (how === "blocked") return "blocked";
       if (how === "silent" && i === 0) return "silent";
@@ -104,6 +108,6 @@
     show();
     return builtIn(list.slice(i).flatMap((x) => sentences(x)), await builtin(), mine);
   }
-  function stop() { turn++; try { synth()?.cancel(); } catch {} }
+  function stop() { turn++; cutAt = performance.now(); try { synth()?.cancel(); } catch {} }
   globalThis.JarvisTalk = { say, stop, parts, sentences, tidy };
 })();

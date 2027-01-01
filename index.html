@@ -262,6 +262,10 @@ form.ask:has(input:placeholder-shown):has(#mic:not([hidden])) [type="submit"], f
   .card .chips { margin-top: 2px; }
   .card .chip { min-height: 34px; padding: 4px 13px; font-size: 13px; border-color: var(--line); background: none; }
   .card .chip.main { background: var(--cyan); }
+  .card .x-look:not(:has(.x-map)) { min-height: 46px; margin-bottom: 4px; }
+  .card .x-look:not(:has(.x-map)) img { float: left; width: 40px; height: 40px; margin: 0 11px 0 0; border-radius: 50%; }
+  .card .x-look:not(:has(.x-map)) .x-name { margin: 0; line-height: 40px; font-size: 16px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .card .x-look:not(:has(.x-map)) .x-links { display: none; }
   .app:has(.jp-row:not([hidden])) .card .x-look { display: none; }
   .jp-row { gap: 6px; padding-bottom: 4px; }
   .jp-row .jp.small { flex: 0 0 auto; min-width: 0; min-height: 0; border-radius: 99px; border-color: var(--line); background: rgba(var(--rgb), 0.07); box-shadow: none; }
@@ -436,6 +440,7 @@ a.btn { display: inline-flex; align-items: center; color: var(--text); text-deco
     <div id="voice-check" class="msg" aria-live="polite"></div>
     <label class="tog">Speak replies out loud<input id="s-speak" type="checkbox" checked></label>
     <label class="tog">Listen for a follow-up after answering<input id="s-follow" type="checkbox" checked></label>
+    <label class="tog">Pop-up windows with an answer<input id="s-pops" type="checkbox" checked></label>
     <label class="tog">Jokes now and then (one in 3 or 4 replies)<input id="s-wit" type="checkbox" checked></label>
     <label class="tog">Send as soon as I stop talking<input id="s-auto" type="checkbox" checked></label>
     <div class="btns"><button id="s-clear" class="btn" type="button">New conversation</button><button id="s-forget" class="btn" type="button">Remove my keys from this phone</button></div>
@@ -474,7 +479,7 @@ const iPhone = /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Macintosh/.test
 const cap = (s) => String(s).replace(/^./, (c) => c.toUpperCase());
 
 // ---------------- Settings and saved things (all on this phone) ----------------
-const DEFAULTS = { name: "sir", city: "", voice: "auto", lang: "en-GB", speak: true, follow: true, auto: true, wit: true, brain: "fastest", core: "neural", colour: "cyan", sitesAdded: [], sitesHidden: [], school: { child: "", url: "" } };
+const DEFAULTS = { name: "sir", city: "", voice: "auto", lang: "en-GB", speak: true, follow: true, auto: true, wit: true, pops: true, brain: "fastest", core: "neural", colour: "cyan", sitesAdded: [], sitesHidden: [], school: { child: "", url: "" } };
 const S = { ...DEFAULTS, ...LS.get("settings", {}) };
 const KEYS = { groq: "", gemini: "", cerebras: "", eleven: "", fish: "", ...LS.get("keys", {}) };
 let contacts = LS.get("contacts", []);
@@ -784,7 +789,7 @@ async function groqSearch(system, question, signal) {
 }
 // `query` is what to look for when the brain worded it itself ("tell me more" -> "Mars rover landing").
 async function searchAnswer(question, signal, query = "") {
-  const system = `${persona()}\n${INFO_STYLE}\n${F.panels.ASK}`;
+  const system = `${persona()}\n${INFO_STYLE}\n${S.pops ? F.panels.ASK : ""}`;
   const free = F.find(query || question).catch(() => ({ facts: [], items: [] }));
   const ask = query && query !== question ? `${question} (look for: ${query})` : question;
   // Exchange rates and crypto: the exact numbers beat a web page about them.
@@ -1282,7 +1287,7 @@ async function send(textRaw) {
     look = X.lookBox(text);
     waitCard(text, look);
     const slow = setTimeout(() => { if (busy === ctl) $("hint").textContent = "Still thinking… tap the core to cancel"; }, 6000);
-    const msgs = [{ role: "system", content: `${persona()}\n${CAN_SEARCH}\n${remark ? F.wit.line(LS.get("remarks", [])) : F.wit.PLAIN}\n${F.panels.ASK}` }, ...history.slice(-10), { role: "user", content: text }];
+    const msgs = [{ role: "system", content: `${persona()}\n${CAN_SEARCH}\n${remark ? F.wit.line(LS.get("remarks", [])) : F.wit.PLAIN}\n${S.pops ? F.panels.ASK : ""}` }, ...history.slice(-10), { role: "user", content: text }];
     if (web) looking();
     let res = web ? await searchAnswer(text, ctl.signal) : { text: await think(msgs, ctl.signal), sources: [] };
     // The brain asked for a search, or claimed it can't look things up: search, then answer.
@@ -1342,7 +1347,7 @@ async function finish(q, reply, info) {
 
 // One small window for each thing in the answer. Names from the school notes and your contacts are never looked up for a picture.
 function popPanels(q, reply, info) {
-  if (!info.panels) return null;
+  if (!info.panels || !S.pops) return null;
   const own = `${schoolNotes()} ${S.school.child} ${contacts.map((c) => c.name).join(" ")}`.toLowerCase(), school = F.isSchool(q, S.school.child);
   const list = info.panels.length ? info.panels : school || reply.length < 120 ? [] : P.names(reply);
   if (!list.length) return null;
@@ -1802,6 +1807,7 @@ function applySettings() {
   $("s-follow").checked = S.follow;
   $("s-auto").checked = S.auto;
   $("s-wit").checked = S.wit;
+  $("s-pops").checked = S.pops;
   for (const [id, box] of Object.entries(keyBox)) { $(box).value = ""; $(box).placeholder = ready(id) ? "Saved ✓ (paste a new one to replace it)" : $(box).dataset.ph ?? $(box).placeholder; }
   fillVoices();
   showCaps();
@@ -1847,6 +1853,7 @@ $("s-brain").onchange = () => { saveSettings({ brain: $("s-brain").value }); upd
 $("s-voice").onchange = () => { saveSettings({ voice: $("s-voice").value }); showCaps(); };
 $("s-lang").onchange = () => { saveSettings({ lang: $("s-lang").value }); };
 $("s-speak").onchange = () => saveSettings({ speak: $("s-speak").checked });
+$("s-pops").onchange = () => { saveSettings({ pops: $("s-pops").checked }); if (!S.pops) P.clear(); };
 $("s-wit").onchange = () => saveSettings({ wit: $("s-wit").checked });
 $("s-follow").onchange = () => saveSettings({ follow: $("s-follow").checked });
 $("s-auto").onchange = () => saveSettings({ auto: $("s-auto").checked });
@@ -1857,7 +1864,7 @@ $("s-preview").onclick = () => { takeKeys(); fillVoices(); elevenOff = elevenWar
 $("s-clear").onclick = () => { history = []; LS.set("history", []); $("log").replaceChildren(); P.clear(); $("card").hidden = true; $("home").classList.remove("compact"); caption(`At your service, ${S.name || "sir"}.`); $("s-msg").textContent = "Started a new conversation."; };
 $("s-forget").onclick = () => { for (const k of Object.keys(KEYS)) KEYS[k] = ""; saveKeys(); LS.set("setupSeen", { ...LS.get("setupSeen", {}), done: true }); if (location.hash) window.history.replaceState(null, "", location.pathname + location.search); applySettings(); updateLive(); $("s-msg").textContent = "Your keys are removed from this phone."; };
 function showCaps() {
-  $("caps").textContent = `Voice input: ${mic ? "on" : "not in this browser (use Chrome or Safari)"}. Brain: ${brainOrder().map((id) => PROVIDERS[id].name).join(" › ") || "no key yet"}. Voice: ${S.voice.startsWith("fish:") && ready("fish") ? "Jarvis, from Fish Audio" : S.voice.startsWith("eleven:") && ready("eleven") ? "ElevenLabs" : S.voice === "gemini" ? "Charon, from Gemini" : "this phone's own (add a Fish Audio key for the Jarvis voice)"}. Version 12.`;
+  $("caps").textContent = `Voice input: ${mic ? "on" : "not in this browser (use Chrome or Safari)"}. Brain: ${brainOrder().map((id) => PROVIDERS[id].name).join(" › ") || "no key yet"}. Voice: ${S.voice.startsWith("fish:") && ready("fish") ? "Jarvis, from Fish Audio" : S.voice.startsWith("eleven:") && ready("eleven") ? "ElevenLabs" : S.voice === "gemini" ? "Charon, from Gemini" : "this phone's own (add a Fish Audio key for the Jarvis voice)"}. Version 13.`;
 }
 
 // ---------------- Home Screen ----------------

@@ -1,6 +1,6 @@
 // Keeps Jarvis opening instantly, even when the computer it came from is switched off.
 // The AI, weather and voices still need the internet.
-const CACHE = "jarvis-v13";
+const CACHE = "jarvis-v14";
 const SHELL = ["./", "index.html", "extras.js", "facts.js", "panels.js", "talk.js", "core.js", "vendor/neural-orb.js", "manifest.webmanifest", "icon-192.png", "icon-512.png"];
 self.addEventListener("install", (e) => e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting())));
 self.addEventListener("activate", (e) => e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== CACHE && k !== "jarvis-keep").map((k) => caches.delete(k)))).then(() => self.clients.claim())));

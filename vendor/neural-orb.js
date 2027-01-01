@@ -330,6 +330,8 @@ void main() {
     yiq.yz = vec2(yiq.y * uHue.x - yiq.z * uHue.y, yiq.y * uHue.y + yiq.z * uHue.x);
     c = clamp(toRgb * yiq, 0.0, 1.0);
   }
+  // Changed for Jarvis: the glow fades out before the edge of the canvas, otherwise its square shows.
+  c *= 1.0 - smoothstep(0.34, 0.49, distance(p, uC) / uRes.x);
   float a = max(c.r, max(c.g, c.b));
   o = vec4(c, a);     // premultiplied: glow lies over the HUD
 }`;

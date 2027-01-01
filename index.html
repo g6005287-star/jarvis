@@ -21,14 +21,11 @@
   --bg: #03060d; --panel: rgba(8, 22, 38, 0.78); --line: rgba(var(--rgb), 0.16); --line2: rgba(var(--rgb), 0.4);
   --cyan: #3fd0e8; --cyan2: #8fe9f7; --text: #d8f3f8; --dim: #7f9aa3; --warn: #ffb84d;
   --font: "Inter", system-ui, sans-serif; --mono: "JetBrains Mono", ui-monospace, monospace;
-  --top: env(safe-area-inset-top, 0px); --bottom: env(safe-area-inset-bottom, 0px);
+  --top: env(safe-area-inset-top, 0px); --bottom: env(safe-area-inset-bottom, 0px); --left: env(safe-area-inset-left, 0px); --right: env(safe-area-inset-right, 0px);
 }
 * { box-sizing: border-box; min-width: 0; -webkit-tap-highlight-color: transparent; }
 html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text); font: 16px/1.5 var(--font); overflow: hidden; }
 body { background: radial-gradient(ellipse at 50% 32%, #0b1d3f 0%, #050b18 48%, var(--bg) 85%); }
-body::before { content: ""; position: fixed; inset: 0; pointer-events: none; opacity: 0.35;
-  background-image: linear-gradient(var(--line) 1px, transparent 1px), linear-gradient(90deg, var(--line) 1px, transparent 1px); background-size: 44px 44px;
-  mask-image: radial-gradient(ellipse at 50% 35%, #000 10%, transparent 70%); -webkit-mask-image: radial-gradient(ellipse at 50% 35%, #000 10%, transparent 70%); }
 button, input, select { font: inherit; color: inherit; }
 button { cursor: pointer; }
 :focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
@@ -36,9 +33,10 @@ button { cursor: pointer; }
 .dim { color: var(--dim); }
 [hidden] { display: none !important; }
 
-.app { position: fixed; inset: 0; display: flex; flex-direction: column; padding-top: var(--top); }
-.app > * { flex: none; }
-.app > .card { flex: 0 1 auto; min-height: 90px; } /* on a small screen the answer window gives way, not the core */
+.app { position: fixed; inset: 0; display: flex; flex-direction: column; padding: var(--top) var(--right) 0 var(--left); }
+.talk { display: contents; }
+.app > *, .talk > * { flex: none; }
+.talk > .card { flex: 0 1 auto; min-height: 90px; } /* on a small screen the answer window gives way, not the core */
 header { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 12px 18px 6px; }
 .brand { font-size: 15px; letter-spacing: 0.32em; white-space: nowrap; }
 .live { display: inline-flex; align-items: center; gap: 8px; padding: 6px 12px; border: 1px solid var(--line2); border-radius: 99px; font: 500 11px var(--mono); letter-spacing: 0.22em; color: var(--cyan2); background: rgba(10, 30, 60, 0.6); }
@@ -47,12 +45,8 @@ header { display: flex; align-items: center; justify-content: space-between; gap
 
 .app > main { flex: 1 1 0; min-height: 148px; }
 main { overflow: hidden auto; overscroll-behavior: contain; padding: 10px 18px calc(18px + var(--bottom)); }
-.clock { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
-.clock b { font: 200 44px/1 var(--mono); color: #9fb6bd; letter-spacing: 0.02em; }
-.clock span { font: 400 11px var(--mono); letter-spacing: 0.16em; color: var(--dim); text-transform: uppercase; text-align: right; }
 .core-wrap { position: relative; width: min(100%, 340px, 40vh); aspect-ratio: 1; }
 main.compact .core-wrap { width: min(100%, 210px, 26vh); }
-main.compact .clock b { font-size: 30px; }
 main.compact .caption:empty { display: none; }
 .core-wrap { transition: width 0.35s ease; }
 #orb, #orb-gl { position: absolute; inset: -28%; width: 156%; height: 156%; pointer-events: none; }
@@ -71,7 +65,6 @@ main.compact .caption:empty { display: none; }
 .card-head button { width: 44px; height: 40px; border: 0; border-radius: 99px; background: none; color: var(--text); font-size: 17px; display: grid; place-items: center; }
 .card h3 { display: flex; align-items: center; gap: 10px; }
 .card h3 .x-icon { font-size: 15px; }
-main.win .clock { display: none; }
 main.win .core-wrap { width: min(100%, 170px, 16.5vh); }
 #core { display: grid; place-items: center; white-space: nowrap; padding: 0; }
 main.compact #core { inset: 5%; font-size: clamp(12px, 4vw, 17px); letter-spacing: 0.1em; }
@@ -157,7 +150,7 @@ main.win .stage > button span { display: none; }
 .sheet-body { overflow-y: auto; padding: 12px 18px 24px; }
 /* Choosing the core: only the lower half, so the change is seen at once. */
 #look { top: auto; height: min(47vh, 420px); border-radius: 28px 28px 0 0; box-shadow: 0 -10px 44px rgba(0, 0, 0, 0.7), 0 0 28px rgba(var(--rgb), 0.18); }
-.app.choosing form.ask, .app.choosing .asked, .app.choosing .card, .app.choosing .clock, .app.choosing .stage > button, .app.choosing .log { display: none !important; }
+.app.choosing form.ask, .app.choosing .asked, .app.choosing .card, .app.choosing .stage > button, .app.choosing .log { display: none !important; }
 .app.choosing .stage { grid-template-columns: 0 1fr 0; }
 .app.choosing .core-wrap { width: min(62vw, 34vh); }
 .app.choosing .caption, .app.choosing .state-row { visibility: hidden; }
@@ -191,8 +184,103 @@ label.set { display: grid; gap: 6px; margin-bottom: 14px; font-size: 14px; color
 label.tog { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 48px; border-bottom: 1px solid var(--line); font-size: 15px; }
 label.tog input { width: 22px; height: 22px; accent-color: var(--cyan); }
 .about { margin-top: 18px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 20px; font-size: 13.5px; color: var(--dim); }
-@media (min-width: 760px) { main { padding-inline: 32px; } .clock b { font-size: 56px; } }
+@media (min-width: 760px) { main { padding-inline: 32px; } }
 @media (prefers-reduced-motion: reduce) { *, *::before { animation: none !important; } }
+
+/* Calm: one thing at a time. Quiet = the core and its buttons; answering = the answer, with the core small below it. */
+main { display: block; }
+.first { min-height: 100%; display: flex; flex-direction: column; justify-content: center; padding-bottom: 4vh; }
+main.win .first, .app.choosing .first { justify-content: flex-start; padding-bottom: 0; }
+main.win .stage { grid-template-columns: 0 minmax(0, 1fr) 0; }
+main.win .stage > button { display: none; }
+.stage > button b { box-shadow: none; }
+.app:not(.choosing) main:not(.win):not(.compact) :is(#orb, #orb-gl) { inset: -36%; width: 172%; height: 172%; }
+.state:not(.on), .hint:empty, main.win .caption:not(.warn), main.win .log, main.win .hint { display: none; }
+main.win .state-row { margin-top: 4px; }
+.caption { min-height: 0; }
+.hint { font: 400 14px var(--font); letter-spacing: 0.02em; text-transform: none; }
+.live { font: 500 13px var(--font); letter-spacing: 0.02em; border-color: var(--line); background: none; }
+form.ask #mic { order: 3; }
+form.ask:has(input:placeholder-shown):has(#mic:not([hidden])) [type="submit"], form.ask:has(input:not(:placeholder-shown)) #mic { display: none; }
+.asked { border-color: transparent; background: none; padding: 2px 4px 2px 10px; }
+.asked:not(.hearing) span { display: none; }
+.asked p { color: var(--dim); }
+.asked.hearing { padding: 9px 8px 9px 18px; border-color: var(--cyan); background: rgba(var(--rgb), 0.08); }
+.asked.hearing p { color: var(--text); }
+.card { padding-top: 14px; box-shadow: 0 10px 44px rgba(0, 0, 0, 0.6); border-color: var(--line); }
+.card-head { float: right; margin: -8px -10px 2px 8px; padding: 0; border: 0; background: none; }
+.card-head button { width: 40px; border-radius: 50%; background: #071421; }
+.card-head h3 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.card .x-desc { display: none; }
+
+/* Wide screens: an open iPhone Duo, or a phone on its side. Two halves: the core on the left, the talk on the right.
+   They meet exactly in the middle, so nothing lies on the fold. */
+@media (min-width: 560px) and (orientation: landscape) {
+  .app { display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: auto minmax(0, 1fr); }
+  header { grid-column: 1 / 3; }
+  .app > main { grid-column: 1; grid-row: 2; min-height: 0; padding-right: 18px; }
+  .talk { grid-column: 2; grid-row: 2; display: flex; flex-direction: column; min-height: 0; padding: 0 6px calc(10px + var(--bottom)) 12px; }
+  .talk::before, .talk::after { content: ""; flex: 1 1 0; }
+  .talk:has(.card:not([hidden]))::before { flex: 0 0 0; }
+  .card { max-height: none; }
+  .first, main.win .first { justify-content: center; padding-bottom: 3vh; }
+  main .stage, main.win .stage { grid-template-columns: 62px minmax(0, 1fr) 62px; }
+  main.win .stage > button { display: grid; padding: 4px 0; }
+  main .stage > button b, main.win .stage > button b { width: clamp(42px, 13vh, 54px); height: clamp(42px, 13vh, 54px); font-size: 20px; }
+  main .core-wrap, main.win .core-wrap, main.compact .core-wrap, .app:has(.jp-row:not([hidden])) main.win .core-wrap { width: min(100%, 300px, 44vh); }
+  .app.choosing .first { justify-content: center; }
+  .app.choosing .stage { grid-template-columns: 0 1fr 0; }
+  .app.choosing main .core-wrap { width: min(70%, 300px, 50vh); }
+  #look { left: 50%; top: var(--head, 54px); height: auto; border-radius: 28px 0 0 0; }
+}
+/* A low screen (the closed Duo on its side): the answer matters most. */
+@media (min-width: 560px) and (orientation: landscape) and (max-height: 430px) {
+  header { padding-top: 6px; padding-bottom: 0; }
+  form.ask { padding: 4px 14px; }
+  form.ask input, form.ask .round { height: 42px; }
+  form.ask .round { width: 42px; }
+  .asked { margin-bottom: 2px; }
+  .asked p { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .asked button { min-height: 32px; }
+  .caption { font-size: 15px; }
+  .card .x-look { display: none; }
+  .jp-row { padding-bottom: 2px; }
+  .talk > .card { margin-bottom: 6px; }
+}
+/* A short screen (the closed Duo, a small iPhone): more room for the answer, a smaller core below it. */
+@media (max-height: 700px) and (orientation: portrait) {
+  .app:has(.card:not([hidden])) main.win .core-wrap { width: min(100%, 88px); }
+  .app:has(.card:not([hidden])) > main { min-height: 108px; padding-top: 2px; padding-bottom: calc(6px + var(--bottom)); }
+  /* No boxes: just the words, and a row of small round names to tap. */
+  .asked { margin-bottom: 0; }
+  .asked:not(.hearing) p { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 14.5px; }
+  .asked button { min-height: 34px; font-size: 13px; }
+  .card { border: 0; box-shadow: none; padding: 4px 12px 14px; background: none; animation: none; -webkit-mask-image: linear-gradient(#000 calc(100% - 20px), transparent); mask-image: linear-gradient(#000 calc(100% - 20px), transparent); }
+  .card-head { margin: -6px -6px 0 6px; }
+  .card-head button { height: 36px; width: 36px; background: rgba(5, 12, 23, 0.85); color: var(--dim); font-size: 15px; }
+  .card p { margin-bottom: 8px; }
+  .card .chips { margin-top: 2px; }
+  .card .chip { min-height: 34px; padding: 4px 13px; font-size: 13px; border-color: var(--line); background: none; }
+  .card .chip.main { background: var(--cyan); }
+  .app:has(.jp-row:not([hidden])) .card .x-look { display: none; }
+  .jp-row { gap: 6px; padding-bottom: 4px; }
+  .jp-row .jp.small { flex: 0 0 auto; min-width: 0; min-height: 0; border-radius: 99px; border-color: var(--line); background: rgba(var(--rgb), 0.07); box-shadow: none; }
+  .jp-row .jp.small .jp-open { display: flex; align-items: center; min-height: 40px; }
+  .jp-row .jp.small img { float: none; flex: none; width: 30px; height: 30px; margin: 0 0 0 5px; border-radius: 50%; }
+  .jp-row .jp.small .jp-t, .jp-row .jp.small.pic .jp-t { margin: 0; padding: 0 15px 0 9px; }
+  .jp-row .jp.small:not(.pic) .jp-t { padding-left: 15px; }
+  .jp-row .jp.small .jp-t b { font-size: 13.5px; font-weight: 500; }
+  .jp-row .jp.small .jp-t span, .jp-row .jp.small .jp-x { display: none; }
+}
+/* An open Duo held upright: wide and tall, so everything gets a little more air, in the middle. */
+@media (min-width: 600px) and (orientation: portrait) {
+  form.ask { width: 100%; max-width: 592px; margin: 0 auto; }
+  .core-wrap { width: min(100%, 420px, 40vh); }
+  .stage { width: 100%; max-width: 600px; margin-inline: auto; grid-template-columns: 74px minmax(0, 1fr) 74px; }
+  .stage > button b { width: 58px; height: 58px; font-size: 23px; }
+}
+.sheet { padding-left: var(--left); padding-right: var(--right); }
+.sheet-head, .sheet-tools, .sheet-body { width: 100%; max-width: 760px; margin-inline: auto; }
 
 .btn.wide { width: 100%; margin-bottom: 10px; }
 label.set a, .note a { color: var(--cyan2); }
@@ -209,12 +297,13 @@ a.btn { display: inline-flex; align-items: center; color: var(--text); text-deco
 <div class="app">
   <header>
     <div class="brand">J.A.R.V.I.S</div>
-    <button id="live" class="live off" type="button" title="Choose the brain"><i></i><span id="live-text">STARTING</span></button>
+    <button id="live" class="live off" type="button" title="Choose the brain"><i></i><span id="live-text"></span></button>
   </header>
 
 
 
 
+  <div class="talk">
   <form id="ask" class="ask" autocomplete="off">
     <button id="mic" class="round" type="button" aria-label="Speak" data-icon="voice" hidden></button>
     <input id="ask-input" enterkeyhint="send" placeholder="Ask Jarvis anything…" aria-label="Ask Jarvis">
@@ -227,28 +316,30 @@ a.btn { display: inline-flex; align-items: center; color: var(--text); text-deco
   </section>
   <section id="card" class="card" aria-live="polite" hidden></section>
   <div id="panels" class="jp-row" role="group" aria-label="Things in the answer" hidden></div>
+  </div>
 
 
   <main id="home">
-    <div class="clock"><b id="time">--:--</b><span id="date"></span></div>
+    <div class="first">
     <nav class="stage" aria-label="Pages">
-      <button type="button" data-go="apps"><b data-icon="apps"></b><span>APPS</span></button>
-      <button type="button" data-go="sites"><b data-icon="sites"></b><span>SITES</span></button>
-      <button type="button" data-go="calls"><b data-icon="calls"></b><span>CALLS</span></button>
+      <button type="button" data-go="apps" aria-label="Apps"><b data-icon="apps"></b></button>
+      <button type="button" data-go="sites" aria-label="Sites"><b data-icon="sites"></b></button>
+      <button type="button" data-go="calls" aria-label="Calls"><b data-icon="calls"></b></button>
       <div class="core-wrap">
         <canvas id="orb-gl" aria-hidden="true" hidden></canvas>
         <canvas id="orb" aria-hidden="true"></canvas>
-        <button id="core" type="button" aria-label="Talk to Jarvis">J.A.R.V.I.S.</button>
+        <button id="core" type="button" aria-label="Talk to Jarvis"></button>
       </div>
-      <button type="button" data-go="school"><b data-icon="school"></b><span>SCHOOL</span></button>
-      <button type="button" data-go="look"><b data-icon="jarvis"></b><span>CORE</span></button>
-      <button type="button" data-go="settings"><b data-icon="settings"></b><span>SETTINGS</span></button>
+      <button type="button" data-go="school" aria-label="School"><b data-icon="school"></b></button>
+      <button type="button" data-go="look" aria-label="Core"><b data-icon="jarvis"></b></button>
+      <button type="button" data-go="settings" aria-label="Settings"><b data-icon="settings"></b></button>
     </nav>
     <div id="caption" class="caption">At your service, sir.</div>
     <div class="state-row">
       <div id="state" class="state">◆ STANDBY</div>
-      <div id="hint" class="hint">Tap the core to talk</div>
+      <div id="hint" class="hint">Tap to talk</div>
       <button id="no-sound" class="chip" type="button" hidden>No sound? Fix my voice</button>
+    </div>
     </div>
     <div id="log" class="log" aria-live="polite"></div>
   </main>
@@ -473,15 +564,6 @@ function cleanUrl(raw) {
   try { const u = new URL(s); return /^https?:$/.test(u.protocol) && u.hostname.includes(".") ? u.href : null; } catch { return null; }
 }
 
-// ---------------- Clock ----------------
-function tick() {
-  const d = new Date();
-  $("time").textContent = `${pad(d.getHours())}:${pad(d.getMinutes())}`;
-  $("date").textContent = d.toLocaleDateString(S.lang === "ru-RU" ? "ru-RU" : "en-GB", { weekday: "long", day: "numeric", month: "long" });
-}
-setInterval(tick, 10_000);
-tick();
-
 // ---------------- The core ----------------
 let mode = "standby";
 const Core = window.JarvisCore; // core.js
@@ -502,7 +584,7 @@ function setMode(m, hint) {
   Core.mode(m);
   $("state").textContent = { standby: "◆ STANDBY", listening: "◆ LISTENING", thinking: "◆ THINKING", speaking: "◆ SPEAKING" }[m];
   $("state").classList.toggle("on", m !== "standby");
-  $("hint").textContent = hint ?? { standby: mic ? "Tap the core to talk" : "Type below to talk", listening: "Speak now · tap again to stop", thinking: "Tap the core to cancel", speaking: "Tap the core to stop" }[m];
+  $("hint").textContent = hint ?? { standby: mic ? "Tap to talk" : "" }[m] ?? "";
   $("mic").classList.toggle("hot", m === "listening");
 }
 function caption(text, warn = false) {
@@ -1443,7 +1525,7 @@ function closeCard() {
   closeHome();
   clearInterval(timerTick);
   $("card").hidden = true;
-  $("home").classList.remove("win");
+  $("home").classList.remove("win", "compact");
 }
 function openCard(parts) {
   const card = $("card");
@@ -1504,20 +1586,19 @@ function showCard(q, reply, info) {
   }
   if (info.note) parts.push(el("p", { className: "dim", textContent: info.note }));
   parts.push(X.sources(info.sources));
-  if (info.who) parts.push(el("div", { className: "by", textContent: `answered by ${info.who}${info.model ? " · " + String(info.model).split("/").pop() : ""} · ${!info.model && info.ms < 1000 ? "instant" : (info.ms / 1000).toFixed(1) + " s"}` }));
   // The remark goes right after the answer, before the buttons.
   if (info.aside) {
     const at = parts.findIndex((x) => x?.className === "chips");
-    parts.splice(at < 0 ? parts.length - (info.who ? 1 : 0) : at, 0, el("p", { className: "x-aside", textContent: info.aside }));
+    parts.splice(at < 0 ? parts.length : at, 0, el("p", { className: "x-aside", textContent: info.aside }));
   }
   openCard(parts);
 }
 
 function updateLive() {
   const order = brainOrder();
-  if (!order.length) { $("live-text").textContent = "ADD A KEY"; $("live").classList.add("off"); return; }
+  if (!order.length) { $("live-text").textContent = "Add a key"; $("live").classList.add("off"); return; }
   $("live").classList.remove("off");
-  $("live-text").textContent = `LIVE · ${S.brain === "fastest" ? "FASTEST" : PROVIDERS[order[0]].name.toUpperCase()}`;
+  $("live-text").textContent = S.brain === "fastest" ? "Fastest" : PROVIDERS[order[0]].name;
 }
 $("live").onclick = () => { go("settings"); $("brain-h").scrollIntoView({ block: "start" }); };
 
@@ -1724,7 +1805,6 @@ function applySettings() {
   for (const [id, box] of Object.entries(keyBox)) { $(box).value = ""; $(box).placeholder = ready(id) ? "Saved ✓ (paste a new one to replace it)" : $(box).dataset.ph ?? $(box).placeholder; }
   fillVoices();
   showCaps();
-  tick();
 }
 for (const box of Object.values(keyBox)) $(box).dataset.ph = $(box).placeholder;
 function takeKeys() {
@@ -1765,7 +1845,7 @@ $("s-name").oninput = () => { clearTimeout(typing); typing = setTimeout(() => sa
 $("s-city").oninput = () => { clearTimeout(typing); typing = setTimeout(() => saveSettings({ city: $("s-city").value.trim().slice(0, 60) }), 500); };
 $("s-brain").onchange = () => { saveSettings({ brain: $("s-brain").value }); updateLive(); };
 $("s-voice").onchange = () => { saveSettings({ voice: $("s-voice").value }); showCaps(); };
-$("s-lang").onchange = () => { saveSettings({ lang: $("s-lang").value }); tick(); };
+$("s-lang").onchange = () => { saveSettings({ lang: $("s-lang").value }); };
 $("s-speak").onchange = () => saveSettings({ speak: $("s-speak").checked });
 $("s-wit").onchange = () => saveSettings({ wit: $("s-wit").checked });
 $("s-follow").onchange = () => saveSettings({ follow: $("s-follow").checked });
@@ -1777,7 +1857,7 @@ $("s-preview").onclick = () => { takeKeys(); fillVoices(); elevenOff = elevenWar
 $("s-clear").onclick = () => { history = []; LS.set("history", []); $("log").replaceChildren(); P.clear(); $("card").hidden = true; $("home").classList.remove("compact"); caption(`At your service, ${S.name || "sir"}.`); $("s-msg").textContent = "Started a new conversation."; };
 $("s-forget").onclick = () => { for (const k of Object.keys(KEYS)) KEYS[k] = ""; saveKeys(); LS.set("setupSeen", { ...LS.get("setupSeen", {}), done: true }); if (location.hash) window.history.replaceState(null, "", location.pathname + location.search); applySettings(); updateLive(); $("s-msg").textContent = "Your keys are removed from this phone."; };
 function showCaps() {
-  $("caps").textContent = `Voice input: ${mic ? "on" : "not in this browser (use Chrome or Safari)"}. Brain: ${brainOrder().map((id) => PROVIDERS[id].name).join(" › ") || "no key yet"}. Voice: ${S.voice.startsWith("fish:") && ready("fish") ? "Jarvis, from Fish Audio" : S.voice.startsWith("eleven:") && ready("eleven") ? "ElevenLabs" : S.voice === "gemini" ? "Charon, from Gemini" : "this phone's own (add a Fish Audio key for the Jarvis voice)"}. Version 11.`;
+  $("caps").textContent = `Voice input: ${mic ? "on" : "not in this browser (use Chrome or Safari)"}. Brain: ${brainOrder().map((id) => PROVIDERS[id].name).join(" › ") || "no key yet"}. Voice: ${S.voice.startsWith("fish:") && ready("fish") ? "Jarvis, from Fish Audio" : S.voice.startsWith("eleven:") && ready("eleven") ? "ElevenLabs" : S.voice === "gemini" ? "Charon, from Gemini" : "this phone's own (add a Fish Audio key for the Jarvis voice)"}. Version 12.`;
 }
 
 // ---------------- Home Screen ----------------

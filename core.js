@@ -8,6 +8,8 @@ const STYLES = {
   reactor: ["Reactor rings", "Spinning rings around a bright core. Clean and simple."],
 };
 const COLOURS = { cyan: ["Jarvis cyan", "#3fd0e8"], blue: ["Arc blue", "#4f8dff"], gold: ["Gold", "#f2b84b"], white: ["White", "#dff4ff"] };
+// While he thinks the core drifts a little toward this colour, and back when he answers.
+const THINKING = { "#3fd0e8": "#58a6ff", "#4f8dff": "#8286ff", "#f2b84b": "#ecd65e", "#dff4ff": "#b4ccff" };
 const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
 let gl, flat, nctx, orb = null, Orb = null, orbParams = null, asked = false, mode = "standby", style = "neural", accent = COLOURS.cyan[1], shown = "";
 let level = 0, energy = 0, spin = 0, lastFrame = 0;
@@ -16,9 +18,23 @@ const voice = (t) => 0.3 + 0.45 * Math.max(0, Math.sin(t / 95) * Math.sin(t / 24
 const HUES = [[0, 0, 0], [0, 0, 0], [0, 0, 0], [0, 0, 0], [0, 0, 0]];
 const rgbOf = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
 const toward = (c, w, k) => c.map((v, i) => Math.round(v + (w[i] - v) * k));
+let tint = 0, tinted = accent, tintAt = 0;
+function mixHues() {
+  const white = [255, 255, 255], base = toward(rgbOf(accent), rgbOf(THINKING[accent] ?? accent), tint);
+  tinted = "#" + base.map((v) => v.toString(16).padStart(2, "0")).join("");
+  HUES.splice(0, 5, base, toward(base, [40, 90, 200], 0.35), toward(base, white, 0.35), toward(base, white, 0.75), toward(base, [0, 0, 0], 0.3));
+}
+// Quickly there (an answer often takes only half a second), slowly back, and breathing gently in between.
+function tintStep(t) {
+  const dt = Math.min(100, t - tintAt), goal = mode === "thinking" ? 0.85 + (still ? 0 : 0.15 * Math.sin(t / 420)) : 0;
+  tintAt = t;
+  if (Math.abs(goal - tint) < 0.004) { if (tint !== goal) { tint = goal; mixHues(); } return; }
+  tint += (goal - tint) * (1 - Math.exp(-dt / (goal ? 110 : 420)));
+  mixHues();
+}
 function paint() {
   const base = rgbOf(accent), white = [255, 255, 255], css = document.documentElement.style;
-  HUES.splice(0, 5, base, toward(base, [40, 90, 200], 0.35), toward(base, white, 0.35), toward(base, white, 0.75), toward(base, [0, 0, 0], 0.3));
+  mixHues();
   css.setProperty("--cyan", accent); css.setProperty("--rgb", base.join(",")); css.setProperty("--cyan2", `rgb(${toward(base, white, 0.45)})`);
 }
 const NODE_COUNT = 380;
@@ -75,7 +91,7 @@ function drawDots(t) {
     const wob = 1 + 0.08 * Math.sin(x0 * 3 + tt * 1.3 + s) * Math.cos(y0 * 4 + tt) + energy * 0.06 * Math.sin(tt * 6 + s * 9);
     const x = (x0 * cr - z0 * sr) * wob, z = (x0 * sr + z0 * cr) * wob, depth = (z + 1.2) / 2.2, sz = (0.6 + depth * 1.4) * k;
     c.fillStyle = `rgba(${HUES[depth > 0.5 ? 3 : 2]},${0.15 + depth * 0.75})`;
-    c.fillRect(cx + x * R - sz / 2, cy + y0 * wob * R - sz / 2, sz, sz);
+    c.beginPath(); c.arc(cx + x * R, cy + y0 * wob * R, sz * 0.56, 0, 6.2832); c.fill();
   }
   c.lineWidth = 2 * k; c.strokeStyle = col(0.5 + energy * 0.4);
   for (const [rad, len, sp] of [[1.32, 1.4, 1], [1.45, 0.8, -0.6]]) {
@@ -93,7 +109,7 @@ function drawOrb(t) {
   const dt = lastFrame ? Math.min(0.1, (t - lastFrame) / 1000) : 0;
   lastFrame = t;
   level += ((speaking() ? voice(t) : 0) - level) * 0.25;
-  orb.render({ t: t / 1000, dt, params: orbParams.step(state, dt), stateAge: (t - orbSince) / 1000, amp: speaking() ? level : 0, listen: phase === "listening" ? 0.3 + 0.2 * Math.sin(t / 260) : 0, sinceWake: (t - wakeAt) / 1000, sinceDone: (t - doneAt) / 1000, accent });
+  orb.render({ t: t / 1000, dt, params: orbParams.step(state, dt), stateAge: (t - orbSince) / 1000, amp: speaking() ? level : 0, listen: phase === "listening" ? 0.3 + 0.2 * Math.sin(t / 260) : 0, sinceWake: (t - wakeAt) / 1000, sinceDone: (t - doneAt) / 1000, accent: tinted });
 }
 function drawReactor(t) {
   const dt = Math.min(64, t - lastFrame) / 1000;
@@ -241,7 +257,7 @@ function drawWeb(t) {
     const [r, g, b] = mix(HUES[NODES[i].hue]);
     nctx.fillStyle = `rgba(${r},${g},${b},${0.35 + near * 0.6})`;
     const s = (0.8 + near * 1.8) * (W / 900 + 0.6);
-    nctx.fillRect(x - s / 2, y - s / 2, s, s);
+    nctx.beginPath(); nctx.arc(x, y, s * 0.56, 0, 6.2832); nctx.fill();
   }
 
   // Filaments that burst out while Jarvis talks.
@@ -261,7 +277,7 @@ function drawWeb(t) {
       nctx.quadraticCurveTo(qx, qy, ex, ey);
       nctx.stroke();
       nctx.fillStyle = `rgba(255,255,255,${alpha})`;
-      nctx.fillRect(ex - 1.2, ey - 1.2, 2.4, 2.4);
+      nctx.beginPath(); nctx.arc(ex, ey, 1.3, 0, 6.2832); nctx.fill();
     }
   }
 
@@ -304,6 +320,7 @@ function frame(t) {
   if (mode === "standby" && (paused = 1 - paused)) return;
   const c = kind === "neural" ? gl : flat;
   if (!fit(c)) return;
+  tintStep(t);
   if (kind === "neural") drawOrb(t); else if (kind === "reactor") drawReactor(t); else if (kind === "web") drawWeb(t); else drawDots(t);
 }
 return {
@@ -312,5 +329,6 @@ return {
   set(s, c) { style = STYLES[s] ? s : "neural"; accent = (COLOURS[c] ?? COLOURS.cyan)[1]; paint(); if (style === "neural") loadOrb(); },
   mode(m) { mode = m; },
   now,
+  colour: () => tinted,
 };
 })();

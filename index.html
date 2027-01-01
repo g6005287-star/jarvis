@@ -1096,12 +1096,12 @@ function startMic(followUp = false) {
   soundFor("play-and-record");
   try {
     recog = new Rec();
-    recog.lang = S.lang; recog.interimResults = true; recog.continuous = false; recog.maxAlternatives = 1;
+    recog.lang = S.lang; recog.interimResults = true; recog.continuous = false; recog.maxAlternatives = 4;
     let refused = "", cancelled = false;
     recog.onstart = () => { listening = true; setMode("listening", followUp ? "Say a follow-up · or just wait" : undefined); if (!followUp) hearing(""); };
     recog.onresult = (ev) => {
       let fin = "", mid = "";
-      for (const r of ev.results) (r.isFinal ? (fin += r[0].transcript) : (mid += r[0].transcript));
+      for (const r of ev.results) (r.isFinal ? (fin += sensible(r)) : (mid += r[0].transcript));
       heard = fin.trim(); partial = mid.trim();
       hearing((heard + " " + partial).trim());
     };
@@ -1171,12 +1171,13 @@ async function record(followUp = false) {
   });
   finish();
   if (rec.cancelled || spoke <= 0.15) return heardNothing(followUp || rec.cancelled);
-  const step = rate / 16000, total = blocks.reduce((n, x) => n + x.length, 0), all = new Float32Array(total), out = new Int16Array(Math.floor(total / step));
+  const step = rate / 16000, total = blocks.reduce((n, x) => n + x.length, 0), all = new Float32Array(total), low = new Float32Array(Math.floor(total / step));
   let at = 0; for (const x of blocks) { all.set(x, at); at += x.length; }
-  for (let i = 0; i < out.length; i++) {
+  for (let i = 0; i < low.length; i++) {
     let sum = 0, n = 0; for (let k = Math.floor(i * step); k < (i + 1) * step && k < total; k++, n++) sum += all[k];
-    out[i] = Math.max(-1, Math.min(1, sum / (n || 1))) * 32767;
+    low[i] = sum / (n || 1);
   }
+  const out = tidy(low);
   asked("Writing down what you said…", "I HEAR", true);
   const ctl = (busy = new AbortController());
   setMode("thinking");
@@ -1186,31 +1187,78 @@ async function record(followUp = false) {
   setMode("standby");
   if (ctl.signal.aborted) return heardNothing(true);
   if (text) return gotSpeech(text);
-  heardNothing(false, text === "" ? "I couldn't make out any words. Please say it again." : "I heard you, but couldn't write it down just now. Try again, or type.");
+  heardNothing(false, text === "" ? "I didn't catch that. Please say it again." : "I heard you, but couldn't write it down just now. Try again, or type.");
 }
-// Turns a recording into words: Groq's Whisper first (fastest), then Gemini. "" = no words in it.
-async function writeDown(sound, signal) {
+// A short "open it" between two silences is easily written down as nonsense. So: only the spoken part, at full volume.
+function tidy(x, rate = 16000) {
+  const size = rate / 50, loud = [];
+  let peak = 0;
+  for (let i = 0; i + size <= x.length; i += size) { let sum = 0; for (let k = i; k < i + size; k++) { sum += x[k] * x[k]; peak = Math.max(peak, Math.abs(x[k])); } loud.push(Math.sqrt(sum / size)); }
+  const line = Math.max(0.003, Math.max(0, ...loud) * 0.07), first = loud.findIndex((v) => v > line), last = loud.findLastIndex((v) => v > line);
+  const from = Math.max(0, (first < 0 ? 0 : first) * size - rate * 0.35), to = Math.min(x.length, ((last < 0 ? loud.length : last) + 1) * size + rate * 0.4), gain = Math.min(12, 0.9 / (peak || 1));
+  return Int16Array.from(x.subarray(from, to), (v) => Math.max(-1, Math.min(1, v * gain)) * 32767);
+}
+// Words that turn up in nearly every short thing people say to Jarvis. A short sentence with none of them, and no name he knows, gets checked.
+const COMMON = new Set("a about after again all alarm also am an and any app apps are as ask at back be because best bye call can cancel change close colour come cool day did do does don done down eat ever find fine for from get give go good got great had happy has have he hello help her here hey hi him his hour hours how i if in is it jarvis joke joking just know later less let light like list listen long look louder love make many maybe me mean message minute minutes more morning movie mum mom dad much music my name near need never new news next nice night no not nothing now of off ok okay on one open or our out pause play please put quiet read really remind remove repeat right said say school search see send set she shorter show sing sites sleep so some something song sorry start stop story sure take talk tell text than thank thanks that the their them then there these they thing this those time timer to today tomorrow tonight too translate turn two up us very volume wait wake want was we weather website week well went were what when where which who why will with work would wow write yeah yes yesterday you your zero three four five six seven eight nine ten".split(" "));
+function odd(text) {
+  if (S.lang === "ru-RU") return !/[а-яё]/i.test(text);
+  if (/[^\u0000-\u024f\u2000-\u20cf\s]/.test(text)) return true;
+  const words = text.toLowerCase().replace(/’/g, "'").match(/[a-z\u00c0-\u024f]+(?:'[a-z]+)?|\d+/g) ?? [];
+  if (!words.length) return true;
+  if (words.length > 6) return false;
+  const names = new Set([S.name, S.city, ...APPS.map((x) => x.name), ...sitesNow().map((x) => x.name), ...contacts.map((x) => x.name)].join(" ").toLowerCase().split(/[^a-z\u00c0-\u024f\d]+/));
+  return !words.some((w) => /\d/.test(w) || COMMON.has(w.split("'")[0]) || (w.length > 1 && names.has(w)));
+}
+// The phone's own recognition offers a few guesses: the first one that makes sense, else its favourite.
+const sensible = (r) => (Array.from(r).find((x) => x.transcript?.trim() && !odd(x.transcript)) ?? r[0]).transcript;
+// Two ears heard the same thing, give or take a letter.
+function alike(a, b) {
+  const x = a.toLowerCase().replace(/[^\p{L}\d]/gu, ""), y = b.toLowerCase().replace(/[^\p{L}\d]/gu, "");
+  let row = Array.from({ length: y.length + 1 }, (_, i) => i);
+  for (let i = 1; i <= x.length; i++) { const next = [i]; for (let j = 1; j <= y.length; j++) next[j] = Math.min(next[j - 1] + 1, row[j] + 1, row[j - 1] + (x[i - 1] !== y[j - 1])); row = next; }
+  return row[y.length] <= Math.max(x.length, y.length) * 0.2;
+}
+// Each ear gives { text, sure }, or null when it isn't working.
+async function whisper(model, sound, signal) {
+  const ru = S.lang === "ru-RU", form = new FormData();
+  form.append("file", sound, "speech.wav"); form.append("model", model); form.append("language", ru ? "ru" : "en"); form.append("temperature", "0"); form.append("response_format", "verbose_json");
+  form.append("prompt", ru ? "Привет, Джарвис." : "Hi Jarvis.");
+  const r = await fetch(`${PROVIDERS.groq.url}/audio/transcriptions`, { method: "POST", headers: { Authorization: `Bearer ${KEYS.groq.trim()}` }, body: form, signal: within(signal, 12_000) });
+  if (!r.ok) return null;
+  const d = await r.json(), text = String(d.text ?? "").trim(), parts = d.segments ?? [];
+  return { text, sure: !odd(text) && parts.every((x) => !(x.avg_logprob < -0.8) && !(x.no_speech_prob > 0.6) && !(x.compression_ratio > 2.4)) };
+}
+async function geminiEar(sound, signal, skip = 0) {
   const ru = S.lang === "ru-RU";
-  if (ready("groq")) {
-    try {
-      const form = new FormData();
-      form.append("file", sound, "speech.wav"); form.append("model", "whisper-large-v3-turbo"); form.append("language", ru ? "ru" : "en"); form.append("temperature", "0"); form.append("prompt", ru ? "Привет, Джарвис." : "Hi Jarvis.");
-      const r = await fetch(`${PROVIDERS.groq.url}/audio/transcriptions`, { method: "POST", headers: { Authorization: `Bearer ${KEYS.groq.trim()}` }, body: form, signal: within(signal, 12_000) });
-      if (r.ok) return String((await r.json()).text ?? "").trim();
-    } catch (e) { if (signal.aborted) throw e; }
-  }
-  if (!ready("gemini")) return null;
   const data = await new Promise((go) => { const f = new FileReader(); f.onload = () => go(f.result.split(",")[1]); f.readAsDataURL(sound); });
-  for (const m of (await geminiModels()).filter((x) => !isResting("gemini", x)).slice(0, 3)) {
+  for (const m of (await geminiModels()).filter((x) => !isResting("gemini", x)).slice(skip, skip + 3)) {
     const r = await fetch(`${PROVIDERS.gemini.native}/models/${m}:generateContent`, {
       method: "POST", headers: { "Content-Type": "application/json", "x-goog-api-key": KEYS.gemini.trim() }, signal: within(signal, 15_000),
-      body: JSON.stringify({ contents: [{ parts: [{ inlineData: { mimeType: "audio/wav", data } }, { text: `Write down exactly the words spoken in this recording (${ru ? "Russian" : "English"}; the assistant's name is Jarvis). Don't answer them. Reply with the words only, or with NOTHING if nobody speaks.` }] }], generationConfig: { temperature: 0, ...(/^gemini-2\.5-flash/.test(m) && { thinkingConfig: { thinkingBudget: 0 } }) } }),
+      body: JSON.stringify({ contents: [{ parts: [{ inlineData: { mimeType: "audio/wav", data } }, { text: `Write down exactly the words spoken in this recording. The speaker talks ${ru ? "Russian" : "English, maybe with an accent,"} to an assistant named Jarvis, often in very short commands. Write ${ru ? "Russian" : "English"} words, never words of another language that only sound like it. Don't answer them. Reply with the words only, or with NOTHING if nobody speaks.` }] }], generationConfig: { temperature: 0, ...(/^gemini-2\.5-flash/.test(m) && { thinkingConfig: { thinkingBudget: 0 } }) } }),
     });
     if (!r.ok) { if (r.status === 429 || r.status >= 500) rest("gemini", m, 60_000); continue; }
     const t = ((await r.json()).candidates?.[0]?.content?.parts ?? []).filter((x) => !x.thought).map((x) => x.text ?? "").join("").trim();
-    return /^nothing\W*$/i.test(t) ? "" : t;
+    const text = /^nothing\W*$/i.test(t) ? "" : t;
+    return { text, sure: !odd(text) };
   }
   return null;
+}
+// Turns a recording into words. The first ear that is sure wins; when it isn't, another one listens too.
+// "" = no words in it, or nobody could tell what they were. null = no ear is working.
+async function writeDown(sound, signal) {
+  if (!brainsThatHear().length) return null;
+  const ears = [ready("groq") && ((s) => whisper("whisper-large-v3", sound, s)), ready("gemini") && ((s) => geminiEar(sound, s)), ready("groq") ? (s) => whisper("whisper-large-v3-turbo", sound, s) : (s) => geminiEar(sound, s, 1)].filter(Boolean);
+  let first = null;
+  for (const ear of ears) {
+    let now = null;
+    try { now = await ear(signal); } catch (e) { if (signal.aborted) throw e; }
+    if (!now) continue;
+    if (now.sure || (!first && !now.text)) return now.text;
+    if (first && alike(first.text, now.text)) return now.text;
+    if (first) return "";
+    first = now;
+  }
+  return first ? first.text : null;
 }
 function stopMic(cancel = false) { if (recorder) { recorder.cancelled = cancel; recorder.stop(); } try { cancel ? recog?.abort() : recog?.stop(); } catch {} }
 
@@ -1403,6 +1451,15 @@ const joke = () => {
 let timers = [];
 let askingCity = null;
 
+// What "it" is in "open it": the app or site named last, in the newest few messages.
+function lastNamed() {
+  const words = (s) => ` ${s.toLowerCase().replace(/[^\p{L}\d]+/gu, " ").trim()} `;
+  for (const m of history.slice(-4).reverse()) {
+    const text = words(m.content), hits = [...APPS, ...sitesNow()].filter((x) => x.name.length > 1).map((x) => [x.name.toLowerCase(), text.lastIndexOf(words(x.name))]).filter(([, at]) => at >= 0).sort((x, y) => y[1] - x[1] || y[0].length - x[0].length);
+    if (hits.length) return hits[0][0];
+  }
+  return null;
+}
 async function quick(raw) {
   const t = said(raw);
   const sir = S.name || "sir";
@@ -1487,6 +1544,11 @@ async function quick(raw) {
 
   // "Open YouTube".
   const open = t.match(/^(?:open|launch|start|go to|открой)\s+(?:the |my )?(.+?)(?:\s+app| website| site)?$/);
+  if (open && /^(it|that|this|that one|this one|его|это)$/.test(open[1])) {
+    const last = lastNamed();
+    if (!last) return { reply: `Open what, ${sir}? Say, for example, open YouTube.`, topic: "open" };
+    open[1] = last;
+  }
   if (open && open[1].split(" ").length <= 4) {
     const x = findIn(APPS, open[1]) ?? findIn(sitesNow(), open[1]);
     if (x) return { reply: `Tap to open ${x.name}, ${sir}.`, topic: "open", card: [[`Open ${x.name}`, x.url]] };
@@ -1864,7 +1926,7 @@ $("s-preview").onclick = () => { takeKeys(); fillVoices(); elevenOff = elevenWar
 $("s-clear").onclick = () => { history = []; LS.set("history", []); $("log").replaceChildren(); P.clear(); $("card").hidden = true; $("home").classList.remove("compact"); caption(`At your service, ${S.name || "sir"}.`); $("s-msg").textContent = "Started a new conversation."; };
 $("s-forget").onclick = () => { for (const k of Object.keys(KEYS)) KEYS[k] = ""; saveKeys(); LS.set("setupSeen", { ...LS.get("setupSeen", {}), done: true }); if (location.hash) window.history.replaceState(null, "", location.pathname + location.search); applySettings(); updateLive(); $("s-msg").textContent = "Your keys are removed from this phone."; };
 function showCaps() {
-  $("caps").textContent = `Voice input: ${mic ? "on" : "not in this browser (use Chrome or Safari)"}. Brain: ${brainOrder().map((id) => PROVIDERS[id].name).join(" › ") || "no key yet"}. Voice: ${S.voice.startsWith("fish:") && ready("fish") ? "Jarvis, from Fish Audio" : S.voice.startsWith("eleven:") && ready("eleven") ? "ElevenLabs" : S.voice === "gemini" ? "Charon, from Gemini" : "this phone's own (add a Fish Audio key for the Jarvis voice)"}. Version 14.`;
+  $("caps").textContent = `Voice input: ${mic ? "on" : "not in this browser (use Chrome or Safari)"}. Brain: ${brainOrder().map((id) => PROVIDERS[id].name).join(" › ") || "no key yet"}. Voice: ${S.voice.startsWith("fish:") && ready("fish") ? "Jarvis, from Fish Audio" : S.voice.startsWith("eleven:") && ready("eleven") ? "ElevenLabs" : S.voice === "gemini" ? "Charon, from Gemini" : "this phone's own (add a Fish Audio key for the Jarvis voice)"}. Version 15.`;
 }
 
 // ---------------- Home Screen ----------------

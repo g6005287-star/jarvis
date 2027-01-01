@@ -93,6 +93,26 @@ main.win #core { font-size: clamp(9px, 2vh, 15px); }
 .sources a { color: var(--cyan2); display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .timer-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 
+/* One small window for each thing he talks about: two side by side, the others with a swipe. */
+.jp-row { display: flex; gap: 8px; width: 100%; max-width: 584px; margin: 0 auto; padding: 0 12px 10px; overflow: auto hidden; scroll-snap-type: x proximity; scroll-padding: 12px; scrollbar-width: none; }
+.jp-row::-webkit-scrollbar { display: none; }
+.jp-row .jp { flex: 0 0 calc(50% - 4px); min-width: 172px; min-height: 76px; scroll-snap-align: start; box-shadow: 0 0 16px rgba(var(--rgb), 0.16); }
+.jp-row .jp:only-child { flex-basis: 100%; }
+.jp-row .jp-t b { font-size: 14.5px; }
+.jp-row .jp-t span { font-size: 12.5px; line-height: 1.3; }
+.jp-row .jp-x { top: 0; right: 0; width: 38px; height: 38px; background: none; }
+.jp-row .jp.small { flex-basis: 232px; }
+.jp-row .jp:not(.small) img { height: 62px; }
+.jp-row .jp.pic:not(.small) .jp-t { padding: 8px 12px 10px; }
+.jp-row .jp.pic:not(.small) .jp-x { top: 4px; right: 4px; width: 32px; height: 32px; background: rgba(4, 12, 22, 0.66); }
+/* While they are open, the picture of the question itself stands small beside its name, so the answer stays readable. */
+.app:has(.jp-row:not([hidden])) main.win .core-wrap { width: min(100%, 112px, 16.5vh); }
+.app:has(.jp-row:not([hidden])) .card .x-look img { float: left; width: 60px; height: 60px; margin: 0 12px 6px 0; border-radius: 16px; }
+.app:has(.jp-row:not([hidden])) .card .x-look { min-height: 66px; }
+.app:has(.jp-row:not([hidden])) .card .x-name { margin-top: 0; }
+.app:has(.jp-row:not([hidden])) .card .x-links { display: none; }
+.app.choosing .jp-row { display: none; }
+
 /* What Jarvis heard or was asked, always above the answer. */
 .asked { display: flex; align-items: center; gap: 10px; width: calc(100% - 24px); max-width: 560px; margin: 0 auto 8px; padding: 9px 8px 9px 18px; border: 1px solid var(--line2); border-radius: 22px; background: rgba(var(--rgb), 0.08); }
 .asked[hidden] { display: none; }
@@ -206,6 +226,7 @@ a.btn { display: inline-flex; align-items: center; color: var(--text); text-deco
     <button id="asked-fix" type="button">Edit</button>
   </section>
   <section id="card" class="card" aria-live="polite" hidden></section>
+  <div id="panels" class="jp-row" role="group" aria-label="Things in the answer" hidden></div>
 
 
   <main id="home">
@@ -339,6 +360,7 @@ a.btn { display: inline-flex; align-items: center; color: var(--text); text-deco
 
 <script src="extras.js"></script>
 <script src="facts.js"></script>
+<script src="panels.js"></script>
 <script src="talk.js"></script>
 <script src="core.js"></script>
 <script>
@@ -680,7 +702,7 @@ async function groqSearch(system, question, signal) {
 }
 // `query` is what to look for when the brain worded it itself ("tell me more" -> "Mars rover landing").
 async function searchAnswer(question, signal, query = "") {
-  const system = `${persona()}\n${INFO_STYLE}`;
+  const system = `${persona()}\n${INFO_STYLE}\n${F.panels.ASK}`;
   const free = F.find(query || question).catch(() => ({ facts: [], items: [] }));
   const ask = query && query !== question ? `${question} (look for: ${query})` : question;
   // Exchange rates and crypto: the exact numbers beat a web page about them.
@@ -769,6 +791,7 @@ if ("speechSynthesis" in window) speechSynthesis.onvoiceschanged = fillVoices;
 
 let elevenWarned = false, elevenOff = false; // for the voices that come from the internet: ElevenLabs and Fish
 const T = window.JarvisTalk; // talk.js
+const P = window.JarvisPanels; // panels.js: a small window for each thing he talks about
 // One sound player for everything, switched on by the first touch: phones refuse sound from a page nobody has touched.
 const player = new Audio();
 let unlocked = false, unheard = null, showNow = null;
@@ -886,7 +909,7 @@ async function geminiSound(part) {
 }
 // Says the text. `show` is called once, the moment the voice starts, so the words and the voice arrive together.
 // Returns "ok", "blocked", "silent", "stopped" or "off". `only`: just this voice, no backup (for the voice check).
-async function speak(text, force = false, show = () => {}, only = false) {
+async function speak(text, force = false, show = () => {}, only = false, saying = () => {}) {
   const reveal = () => { if (showNow === reveal) showNow = null; show(); };
   if (!text || (!S.speak && !force)) { setMode("standby"); show(); return "off"; }
   unheard = null;
@@ -897,7 +920,7 @@ async function speak(text, force = false, show = () => {}, only = false) {
   const eleven = fish || (S.voice.startsWith("eleven:") && ready("eleven") && !elevenOff), from = fish ? "Fish Audio" : "ElevenLabs";
   // This phone's own voice was silent earlier today: go straight to Gemini's.
   const gemini = !eleven && ready("gemini") && (S.voice === "gemini" || (!only && LS.get("phoneMute", 0) > Date.now()));
-  const how1 = { play: playSound, ready: () => { setMode("speaking"); if (showNow === reveal) reveal(); }, builtin: () => phoneVoiceFor(text) };
+  const how1 = { saying, play: playSound, ready: () => { setMode("speaking"); if (showNow === reveal) reveal(); }, builtin: () => phoneVoiceFor(text) };
   const failed = (e) => {
     if (eleven) {
       if (e.final) elevenOff = true;
@@ -1138,6 +1161,7 @@ async function send(textRaw) {
   const text = String(textRaw ?? "").trim().slice(0, 2000);
   if (!text) return;
   const voice = byVoice; byVoice = false;
+  P.clear();
   stopSpeaking();
   if (busy) busy.abort();
   askedBefore = null;
@@ -1176,7 +1200,7 @@ async function send(textRaw) {
     look = X.lookBox(text);
     waitCard(text, look);
     const slow = setTimeout(() => { if (busy === ctl) $("hint").textContent = "Still thinking… tap the core to cancel"; }, 6000);
-    const msgs = [{ role: "system", content: `${persona()}\n${CAN_SEARCH}\n${remark ? F.wit.line(LS.get("remarks", [])) : F.wit.PLAIN}` }, ...history.slice(-10), { role: "user", content: text }];
+    const msgs = [{ role: "system", content: `${persona()}\n${CAN_SEARCH}\n${remark ? F.wit.line(LS.get("remarks", [])) : F.wit.PLAIN}\n${F.panels.ASK}` }, ...history.slice(-10), { role: "user", content: text }];
     if (web) looking();
     let res = web ? await searchAnswer(text, ctl.signal) : { text: await think(msgs, ctl.signal), sources: [] };
     // The brain asked for a search, or claimed it can't look things up: search, then answer.
@@ -1188,12 +1212,12 @@ async function send(textRaw) {
     }
     clearTimeout(slow);
     if (busy !== ctl) return;
-    const said2 = F.wit.split(res.text);
+    const named = F.panels.split(res.text), said2 = F.wit.split(named.text);
     const reply = said2.answer || `I'm afraid I have nothing to add, ${S.name || "sir"}.`;
     history.push({ role: "user", content: text }, { role: "assistant", content: reply });
     history = history.slice(-12);
     LS.set("history", history);
-    finish(text, reply, { who: lastBrain ? PROVIDERS[lastBrain.id].name : "Jarvis", model: lastBrain?.model ?? "live search", ms: performance.now() - t0, sources: res.sources, voice, look, remark: searched ? null : remark, aside: remark && !searched ? said2.aside : "" });
+    finish(text, reply, { who: lastBrain ? PROVIDERS[lastBrain.id].name : "Jarvis", model: lastBrain?.model ?? "live search", ms: performance.now() - t0, sources: res.sources, voice, look, remark: searched ? null : remark, panels: named.list, aside: remark && !searched ? said2.aside : "" });
   } catch (e) {
     if (busy !== ctl || ctl.signal.aborted) return;
     // No key, or every brain is out of free uses: Wikipedia and the news feeds can still answer most questions.
@@ -1220,17 +1244,28 @@ async function finish(q, reply, info) {
   }
   const full = info.aside ? `${reply} ${info.aside}` : reply;
   // The text appears at the moment the voice is ready to start (or after two and a half seconds at most).
+  let pops = null;
   await speak(info.silent ? "" : full, false, () => {
     if (mode !== "speaking") setMode("standby");
     $("home").classList.add("compact");
     caption(info.warn ? reply : "", !!info.warn);
     addLog(null, full);
     showCard(q, reply, info);
+    pops = popPanels(q, reply, info);
     updateLive();
-  });
+  }, false, (part, secs) => pops?.hear(part, secs));
+  pops?.rest();
   if (info.voice && S.follow && mic && !busy && mode === "standby" && !info.warn && !info.silent) startMic(true);
 }
 
+// One small window for each thing in the answer. Names from the school notes and your contacts are never looked up for a picture.
+function popPanels(q, reply, info) {
+  if (!info.panels) return null;
+  const own = `${schoolNotes()} ${S.school.child} ${contacts.map((c) => c.name).join(" ")}`.toLowerCase(), school = F.isSchool(q, S.school.child);
+  const list = info.panels.length ? info.panels : school || reply.length < 120 ? [] : P.names(reply);
+  if (!list.length) return null;
+  return P.show(list, { host: $("panels"), about: X.subjectOf(q)?.subject, secret: (t) => school || own.includes(t.toLowerCase()) || contacts.some((c) => c.name?.length > 2 && t.toLowerCase().includes(c.name.toLowerCase())), open: (t) => send(`Tell me more about ${t}.`) });
+}
 function addLog(q, a) {
   const log = $("log");
   if (q) log.prepend(el("div", { className: "u", textContent: q }));
@@ -1404,6 +1439,7 @@ const SIGNS = { "▦": "apps", "✆": "calls", "◎": "sites", "✦": "school" }
 const titled = (t) => { const i = SIGNS[t[0]]; return [i && X.icon(i), t.slice(2)].filter(Boolean); };
 const cardHead = (title) => el("div", { className: "card-head" }, el("h3", {}, ...titled(title)), el("button", { type: "button", ariaLabel: "Close this window", onclick: closeCard }, X.icon("close")));
 function closeCard() {
+  P.clear();
   closeHome();
   clearInterval(timerTick);
   $("card").hidden = true;
@@ -1738,10 +1774,10 @@ $("s-check").onclick = () => checkVoice();
 $("no-sound").onclick = () => { go("settings"); $("voice-check").scrollIntoView({ block: "center" }); checkVoice(); };
 $("asked-fix").onclick = () => { const i = $("ask-input"); i.value = $("asked-text").textContent; i.focus(); i.setSelectionRange(i.value.length, i.value.length); };
 $("s-preview").onclick = () => { takeKeys(); fillVoices(); elevenOff = elevenWarned = false; $("voice-check").textContent = ""; speak(S.lang === "ru-RU" ? `К вашим услугам, ${S.name || "сэр"}.` : `At your service, ${S.name || "sir"}. All systems are online.`, true); };
-$("s-clear").onclick = () => { history = []; LS.set("history", []); $("log").replaceChildren(); $("card").hidden = true; $("home").classList.remove("compact"); caption(`At your service, ${S.name || "sir"}.`); $("s-msg").textContent = "Started a new conversation."; };
+$("s-clear").onclick = () => { history = []; LS.set("history", []); $("log").replaceChildren(); P.clear(); $("card").hidden = true; $("home").classList.remove("compact"); caption(`At your service, ${S.name || "sir"}.`); $("s-msg").textContent = "Started a new conversation."; };
 $("s-forget").onclick = () => { for (const k of Object.keys(KEYS)) KEYS[k] = ""; saveKeys(); LS.set("setupSeen", { ...LS.get("setupSeen", {}), done: true }); if (location.hash) window.history.replaceState(null, "", location.pathname + location.search); applySettings(); updateLive(); $("s-msg").textContent = "Your keys are removed from this phone."; };
 function showCaps() {
-  $("caps").textContent = `Voice input: ${mic ? "on" : "not in this browser (use Chrome or Safari)"}. Brain: ${brainOrder().map((id) => PROVIDERS[id].name).join(" › ") || "no key yet"}. Voice: ${S.voice.startsWith("fish:") && ready("fish") ? "Jarvis, from Fish Audio" : S.voice.startsWith("eleven:") && ready("eleven") ? "ElevenLabs" : S.voice === "gemini" ? "Charon, from Gemini" : "this phone's own (add a Fish Audio key for the Jarvis voice)"}. Version 10.`;
+  $("caps").textContent = `Voice input: ${mic ? "on" : "not in this browser (use Chrome or Safari)"}. Brain: ${brainOrder().map((id) => PROVIDERS[id].name).join(" › ") || "no key yet"}. Voice: ${S.voice.startsWith("fish:") && ready("fish") ? "Jarvis, from Fish Audio" : S.voice.startsWith("eleven:") && ready("eleven") ? "ElevenLabs" : S.voice === "gemini" ? "Charon, from Gemini" : "this phone's own (add a Fish Audio key for the Jarvis voice)"}. Version 11.`;
 }
 
 // ---------------- Home Screen ----------------

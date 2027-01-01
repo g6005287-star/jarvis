@@ -44,7 +44,8 @@
     if (title.toLowerCase().startsWith(subject.toLowerCase()) || (subject.length > 1 && initials.startsWith(subject.toUpperCase()))) return true;
     return want.length > 0 && want.filter((w) => got.some((g) => g.startsWith(w) || w.startsWith(g))).length / want.length > 0.5;
   }
-  async function lookUp(subject) {
+  // hint: what is known about it ("Programming language from 1995"), so that Java isn't shown as an island.
+  async function lookUp(subject, hint = "") {
     const lang = cyrillic(subject) ? "ru" : "en";
     const q = new URLSearchParams({
       action: "query", format: "json", formatversion: "2", origin: "*", generator: "search", gsrsearch: subject, gsrlimit: "4", redirects: "1",
@@ -54,7 +55,9 @@
     const r = await fetch(`https://${lang}.wikipedia.org/w/api.php?${q}`, { signal: AbortSignal.timeout(7000) });
     if (!r.ok) return null;
     const pages = ((await r.json()).query?.pages ?? []).sort((a, b) => (a.index ?? 9) - (b.index ?? 9));
-    const p = pages.find((x) => x.pageprops?.disambiguation === undefined && fits(subject, x.title));
+    const good = pages.filter((x) => x.pageprops?.disambiguation === undefined && fits(subject, x.title)), known = [...new Set(stems(hint))];
+    const score = (x) => { const about = stems(`${x.title} ${x.description ?? ""} ${x.extract ?? ""}`); return known.filter((w) => about.some((g) => g.startsWith(w) || w.startsWith(g))).length + (x.title.replace(/\s*\(.*\)/, "").toLowerCase() === subject.toLowerCase() ? 1 : 0); };
+    const p = hint ? good.reduce((best, x) => (!best || score(x) > score(best) ? x : best), null) : good[0];
     if (!p) return null;
     const c = p.coordinates?.[0];
     const image = p.thumbnail?.source;
@@ -62,7 +65,7 @@
       title: p.title,
       description: p.description ?? "",
       text: p.extract ?? "",
-      image: /^https:\/\/upload\.wikimedia\.org\//.test(image ?? "") ? image : null,
+      image: /^https:\/\/(upload|thumb)\.wikimedia\.org\//.test(image ?? "") ? image : null,
       url: `https://${lang}.wikipedia.org/?curid=${Number(p.pageid)}`,
       at: c && Number.isFinite(c.lat) && Number.isFinite(c.lon) ? { lat: c.lat, lon: c.lon, dim: Number(c.dim) || 20000 } : null,
     };
@@ -206,5 +209,5 @@
     return s;
   }
   for (const e of document.querySelectorAll("[data-icon]")) e.replaceChildren(icon(e.dataset.icon));
-  window.JarvisExtras = { icon, lookBox, forecast, sources, wit, subjectOf, fits };
+  window.JarvisExtras = { icon, lookUp, lookBox, forecast, sources, wit, subjectOf, fits };
 })();

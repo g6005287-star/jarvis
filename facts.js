@@ -173,6 +173,21 @@
     add: (list, about, line) => [...(list ?? []), { about: String(about).slice(0, 120), line: String(line).slice(0, 300) }].slice(-40),
   };
 
+  // The small windows, one for each thing in the answer. The brain adds them at the end as [[Name = key fact]]; they're never read aloud.
+  const panels = {
+    ASK: "The screen opens a small window for each thing you talk about. When your answer names two or more specific things (people, places, products, events, news stories, subjects, tasks, results), add up to four of them at the very end, after everything else, in the order you mention them, exactly like this: [[Olympus Mons = Tallest volcano, 22 km high]] [[Phobos = The larger moon]]. Write the name as it stands in your answer, then = and its key fact in two to eight words, in the language of the answer. The windows are not read aloud, so the answer must be complete without them and must never mention them. Leave them out for greetings, small talk, one simple fact, or when you ask something.",
+    split(text) {
+      const list = [];
+      const rest = String(text ?? "").replace(/\[\[([^\[\]]*)(?:\]\]?|$)/g, (_, x) => {
+        const [a, ...b] = x.split(/\s*[=|]\s*/), trim = (t) => t.replace(/[*_`"“”]/g, "").replace(/\s+/g, " ").trim(), title = trim(a), fact = trim(b.join(" ")).replace(/\.$/, "").slice(0, 90);
+        if (/[\p{L}\d]/u.test(title) && title.length <= 48 && !list.some((p) => p.title.toLowerCase() === title.toLowerCase())) list.push({ title, fact });
+        return " ";
+      }).replace(/[ \t]{2,}/g, " ").trim();
+      // Only windows and no answer: say them instead.
+      return { text: rest || list.map((p) => (p.fact ? `${p.title}: ${p.fact}.` : `${p.title}.`)).join(" "), list: list.slice(0, 4) };
+    },
+  };
+
   // Is this about a child's own marks or homework (and not "help me with my homework on volcanoes")?
   function isSchool(text, child = "") {
     const t = String(text).toLowerCase(), c = child.trim().toLowerCase();
@@ -206,5 +221,5 @@
     else if (BACK.test(t) && !/(^|\s)(is|are|was|about|the|a|called|named|like|who|what|does|did|to|with|for|of|and|movie|film|кто|такой|про|как)$/i.test(t.replace(BACK, ""))) t = t.replace(BACK, "");
     return t.replace(/[.!?]+$/, "").trim();
   }
-  globalThis.JarvisFacts = { unwake, find, money, sum, wit, isSchool, asText, REFUSED, LIVE, topicOf, tidy, setBase: (b) => { base = b ?? {}; } };
+  globalThis.JarvisFacts = { unwake, find, money, sum, wit, panels, isSchool, asText, REFUSED, LIVE, topicOf, tidy, setBase: (b) => { base = b ?? {}; } };
 })();

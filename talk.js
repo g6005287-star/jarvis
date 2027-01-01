@@ -56,7 +56,7 @@
     });
   }
   // The built-in voice, one sentence at a time. Returns "ok", "blocked" (needs a tap first), "silent" or "stopped".
-  async function builtIn(list, opts, mine) {
+  async function builtIn(list, opts, mine, saying) {
     const s = synth();
     if (!s) return "silent";
     if (s.speaking || s.pending) { s.cancel(); cutAt = performance.now(); }
@@ -65,6 +65,7 @@
     if (gap > 0) await wait(gap);
     for (let i = 0; i < list.length; i++) {
       if (turn !== mine) return "stopped";
+      saying(list[i]);
       let how = await one(list[i], opts);
       if (turn !== mine) return "stopped";
       if (how === "silent" || how === "stopped") { s.cancel(); cutAt = performance.now(); await wait(150); if (turn !== mine) return "stopped"; how = await one(list[i], how === "silent" ? { ...opts, voice: null } : opts); if (how === "ok") opts = { ...opts, voice: null }; } // that voice may not be downloaded on this phone
@@ -77,7 +78,8 @@
 
   // text: what to say.  load(part): fetches the sound of one part (leave out for the built-in voice only).
   // play(sound): plays it, resolves when finished.  ready(): called once, the moment sound is about to start.
-  async function say(text, { load, play, ready = () => {}, failed = () => {}, builtin = () => ({}), hold = 2500 } = {}) {
+  // saying(part, seconds): called as each part starts, so the screen can follow along (seconds only when known).
+  async function say(text, { load, play, saying = () => {}, ready = () => {}, failed = () => {}, builtin = () => ({}), hold = 2500 } = {}) {
     const mine = ++turn;
     let shown = false;
     const show = () => { if (!shown && turn === mine) { shown = true; ready(); } };
@@ -96,6 +98,7 @@
           if (turn !== mine) return "stopped";
           start(i + 1); // the next part loads while this one is spoken
           show();
+          saying(list[i], sound?.duration);
           await play(sound);
           if (turn !== mine) return "stopped";
         }
@@ -106,7 +109,7 @@
       } finally { clearTimeout(patience); }
     }
     show();
-    return builtIn(list.slice(i).flatMap((x) => sentences(x)), await builtin(), mine);
+    return builtIn(list.slice(i).flatMap((x) => sentences(x)), await builtin(), mine, saying);
   }
   function stop() { turn++; cutAt = performance.now(); try { synth()?.cancel(); } catch {} }
   globalThis.JarvisTalk = { say, stop, parts, sentences, tidy };
